@@ -30,8 +30,8 @@ android {
         applicationId 'app.van.timetable'
         minSdk 26
         targetSdk 37
-        versionCode 75
-        versionName '0.5.25'
+        versionCode 76
+        versionName '0.5.26'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     buildFeatures { compose true }
@@ -67,6 +67,16 @@ android {
     packaging {
         // Compress DEX in the download; Android extracts/optimizes it at installation.
         dex { useLegacyPackaging true }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('release')) { variant ->
+        // Android extracts compressed libraries. For a smaller installed footprint
+        // use -PvanCompressNativeLibs=false to load the libraries directly from the APK.
+        variant.packaging.jniLibs.useLegacyPackaging.set(
+            providers.gradleProperty('vanCompressNativeLibs').map { it.toBoolean() }.orElse(true)
+        )
     }
 }
 

@@ -52,12 +52,13 @@ class TimetablePagerTest {
                     showWeekend = true,
                     showInactive = false,
                     fitWeek = true,
+                    autoSkipEmptyWeekend = false,
                     reminders = false,
                 )
             }
         }
         ui.waitUntil(10000) { ui.onAllNodesWithText(s.name).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
         return s
     }
 
@@ -73,7 +74,7 @@ class TimetablePagerTest {
     private fun chooseWeek(week: Int) {
         ui.onNodeWithTag("week-selector").performClick()
         ui.onNodeWithText("第${week}周").performClick()
-        ui.onNodeWithText("第${week}周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第${week}周")).assertExists()
     }
 
     private fun screenshot(name: String) {
@@ -104,7 +105,7 @@ class TimetablePagerTest {
             "Content must follow the finger before release: $before -> $during",
             during < before - width * 0.04f,
         )
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
         screenshot("pager-during-drag.png")
         viewport.performTouchInput {
             advanceEventTime(300)
@@ -112,7 +113,7 @@ class TimetablePagerTest {
         }
         ui.mainClock.autoAdvance = true
         ui.waitForIdle()
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
         assertEquals(before, card.fetchSemanticsNode().boundsInRoot.left, 2f)
     }
 
@@ -135,24 +136,24 @@ class TimetablePagerTest {
             ui.waitForIdle()
         }
         dragQuarterPage(-1f)
-        ui.onNodeWithText("第2周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第2周")).assertExists()
         dragQuarterPage(1f)
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
     }
 
     @Test
     fun firstAndLastWeekAreBoundedAndJumpTodayAnimatesToCurrentWeek() {
         seed()
         ui.onNodeWithTag("week-viewport").performTouchInput { swipeRight() }
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
         chooseWeek(3)
         ui.onNodeWithTag("week-viewport").performTouchInput { swipeLeft() }
-        ui.onNodeWithText("第3周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第3周")).assertExists()
         ui.onNodeWithTag("jump-today").performClick()
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
         ui.onNodeWithContentDescription("课表菜单").performClick()
         ui.onNodeWithText("下一周").performClick()
-        ui.onNodeWithText("第2周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第2周")).assertExists()
         screenshot("pager-week-two.png")
     }
 
@@ -160,17 +161,17 @@ class TimetablePagerTest {
     fun courseClickAfterPagingUsesThatPagesDateAndRecreationKeepsWeek() {
         val s = seed()
         ui.onNodeWithTag("week-viewport").performTouchInput { swipeLeft() }
-        ui.onNodeWithText("第2周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第2周")).assertExists()
         ui.activityRule.scenario.recreate()
-        ui.onNodeWithText("第2周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第2周")).assertExists()
         val occurrence = CourseEngine.timetableDay(s, CourseEngine.dateAt(s, 2, 3)).single()
         ui.onNodeWithTag("grid-course-${occurrence.id}").performClick()
         ui.onNodeWithText("分页第2周课程").assertIsDisplayed()
         ui.onNodeWithText("调整 ${occurrence.date} ${occurrence.start} 的课程").assertExists()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
-        ui.onNodeWithText("第2周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第2周")).assertExists()
         ui.onNodeWithTag("week-viewport").performTouchInput { swipeRight() }
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
     }
 
     /**
@@ -213,7 +214,7 @@ class TimetablePagerTest {
         ui.onNodeWithContentDescription("课表菜单").performClick()
         ui.onNodeWithText("切换为周课表").performClick()
         ui.activityRule.scenario.recreate()
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
         ui.onNodeWithContentDescription("课表菜单").performClick()
         ui.onNodeWithText("切换为日列表").performClick()
         ui.onNodeWithText(title).assertExists()
@@ -243,6 +244,6 @@ class TimetablePagerTest {
         assertDate(today)
         ui.onNodeWithContentDescription("课表菜单").performClick()
         ui.onNodeWithText("切换为周课表").performClick()
-        ui.onNodeWithText("第1周 ▾").assertExists()
+        ui.onNode(hasTestTag("week-selector") and hasText("第1周")).assertExists()
     }
 }

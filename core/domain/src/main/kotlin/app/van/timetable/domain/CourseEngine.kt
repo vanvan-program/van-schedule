@@ -5,6 +5,9 @@ import java.time.*
 import java.time.temporal.ChronoUnit
 
 object CourseEngine {
+    private val occurrenceOrder =
+        compareBy<Occurrence> { it.start }.thenByDescending { it.session.priority }.thenBy { it.id }
+
     /** Occurrence IDs retain the source date when a single lesson is moved. */
     fun originalDate(o: Occurrence): String = o.id.substringAfterLast('@', o.date.toString())
 
@@ -50,37 +53,41 @@ object CourseEngine {
     }
 
     private fun raw(schedule: Schedule, source: LocalDate, display: LocalDate): List<Occurrence> {
-        val w = week(schedule, source)
-        val routine = routine(schedule, display)
-        val courses = schedule.courses.associateBy { it.id }
-        return schedule.sessions
-            .filter { isScheduledOn(it, source, w, schedule.maxWeeks) }
-            .map { s ->
-                val start =
-                    if (s.mode == TimeMode.CLOCK) LocalTime.parse(s.start)
-                    else
-                        LocalTime.parse(
-                            routine.sections.first { it.number == s.startSection }.start
-                        )
-                val end =
-                    if (s.mode == TimeMode.CLOCK) LocalTime.parse(s.end)
-                    else LocalTime.parse(routine.sections.first { it.number == s.endSection }.end)
-                Occurrence(
-                    "${s.id}@$display",
-                    courses.getValue(s.courseId),
-                    s,
-                    display,
-                    start,
-                    end,
-                    s.place,
-                    source != display || s.date != null,
-                )
+        val sessions = buildList<CourseSession> {
+            schedule.weeklySessionsByDay[source.dayOfWeek.value]?.let { weekly ->
+                val week = week(schedule, source)
+                if (week in 1..schedule.maxWeeks) weekly.filterTo(this) { week in it.weeks }
             }
+            schedule.sessionsByDate[source]?.let(::addAll)
+        }
+        if (sessions.isEmpty()) return emptyList()
+        val routine = routine(schedule, display)
+        return sessions.map { s ->
+            val start =
+                if (s.mode == TimeMode.CLOCK) LocalTime.parse(s.start)
+                else
+                    LocalTime.parse(
+                        routine.sections.first { it.number == s.startSection }.start
+                    )
+            val end =
+                if (s.mode == TimeMode.CLOCK) LocalTime.parse(s.end)
+                else LocalTime.parse(routine.sections.first { it.number == s.endSection }.end)
+            Occurrence(
+                "${s.id}@$display",
+                schedule.coursesById.getValue(s.courseId),
+                s,
+                display,
+                start,
+                end,
+                s.place,
+                source != display || s.date != null,
+            )
+        }
     }
 
     internal fun isScheduledOn(session: CourseSession, source: LocalDate, week: Int, maxWeeks: Int): Boolean =
         session.mode != TimeMode.UNTIMED &&
-            if (session.date != null) LocalDate.parse(session.date) == source
+            if (session.date != null) session.scheduledDate == source
             else week in 1..maxWeeks && session.day == source.dayOfWeek.value && week in session.weeks
 
     private fun planned(
@@ -95,9 +102,11 @@ object CourseEngine {
         date: LocalDate,
         globalDayOverrides: List<DayOverride>,
     ): LocalDate? {
+        if (schedule.dayOverrides.isEmpty() && globalDayOverrides.isEmpty()) return date
+        val day = date.toString()
         val rule =
-            schedule.dayOverrides.firstOrNull { it.date == date.toString() }
-                ?: globalDayOverrides.firstOrNull { it.date == date.toString() }
+            schedule.dayOverrides.firstOrNull { it.date == day }
+                ?: globalDayOverrides.firstOrNull { it.date == day }
         if (rule?.cancelled == true) return null
         return rule?.sourceDate?.let(LocalDate::parse) ?: date
     }
@@ -106,19 +115,30 @@ object CourseEngine {
         schedule: Schedule,
         date: LocalDate,
         globalDayOverrides: List<DayOverride> = emptyList(),
+    ): List<Occurrence> =
+        if (holiday(schedule, date) != null) emptyList()
+        else timetableDay(schedule, date, globalDayOverrides)
+
+    // The grid previews planned lessons even on holidays. Reminders use resolveDay.
+    fun timetableDay(
+        schedule: Schedule,
+        date: LocalDate,
+        globalDayOverrides: List<DayOverride> = emptyList(),
     ): List<Occurrence> {
-        if (holiday(schedule, date) != null) return emptyList()
+        val lessons = planned(schedule, date, globalDayOverrides)
+        if (schedule.sessionOverrides.isEmpty()) return lessons.sortedWith(occurrenceOrder)
+        val day = date.toString()
         val local =
             schedule.sessionOverrides
-                .filter { it.originalDate == date.toString() }
+                .filter { it.originalDate == day }
                 .associateBy { it.sessionId }
         val result =
-            planned(schedule, date, globalDayOverrides)
+            lessons
                 .mapNotNull { o ->
                     val override = local[o.session.id] ?: return@mapNotNull o
                     if (
                         override.cancelled ||
-                            (override.targetDate != null && override.targetDate != date.toString())
+                            (override.targetDate != null && override.targetDate != day)
                     )
                         null
                     else apply(o, override, date)
@@ -127,8 +147,8 @@ object CourseEngine {
         schedule.sessionOverrides
             .filter {
                 !it.cancelled &&
-                    it.targetDate == date.toString() &&
-                    it.originalDate != date.toString()
+                    it.targetDate == day &&
+                    it.originalDate != day
             }
             .forEach { override ->
                 planned(schedule, LocalDate.parse(override.originalDate), globalDayOverrides)
@@ -157,25 +177,8 @@ object CourseEngine {
                         result += apply(moved, override, date)
                     }
             }
-        return result.sortedWith(
-            compareBy<Occurrence> { it.start }
-                .thenByDescending { it.session.priority }
-                .thenBy { it.id }
-        )
+        return result.sortedWith(occurrenceOrder)
     }
-
-    // Display-only preview. Widgets, reminders and next-course calculations use resolveDay.
-    fun timetableDay(
-        schedule: Schedule,
-        date: LocalDate,
-        globalDayOverrides: List<DayOverride> = emptyList(),
-    ): List<Occurrence> =
-        resolveDay(
-            if (holiday(schedule, date) != null) schedule.copy(holidays = emptyList())
-            else schedule,
-            date,
-            globalDayOverrides,
-        )
 
     fun effectiveDisplayWeek(
         schedule: Schedule,
@@ -470,21 +473,7 @@ object CourseEngine {
         val zone = ZoneId.of(schedule.zone)
         val date = now.atZone(zone).toLocalDate()
         val midnight = date.plusDays(1).atStartOfDay(zone).toInstant()
-        val last =
-            maxOf(
-                LocalDate.parse(schedule.week1Monday).plusWeeks(schedule.maxWeeks.toLong()),
-                schedule.sessions.mapNotNull { it.date?.let(LocalDate::parse) }.maxOrNull() ?: date,
-                schedule.sessionOverrides
-                    .mapNotNull { it.targetDate?.let(LocalDate::parse) }
-                    .maxOrNull() ?: date,
-            )
-        val laterMakeupDates = (schedule.dayOverrides + globalDayOverrides)
-            .asSequence().filter { !it.cancelled && it.sourceDate != null }
-            .map { LocalDate.parse(it.date) }
-            .filter { it > last && it >= date }
-            .distinct().sorted()
-        val regularDates = generateSequence(date) { it.plusDays(1) }.takeWhile { it <= last }
-        for (d in regularDates + laterMakeupDates) {
+        for (d in upcomingDates(schedule, date, globalDayOverrides)) {
             val available =
                 resolveDay(schedule, d, globalDayOverrides).filter { it.endsAt(zone) > now }
             val ongoing = available.filter { it.startsAt(zone) <= now }
@@ -504,6 +493,43 @@ object CourseEngine {
             }
         }
         return NextWindow(null, now, midnight)
+    }
+
+    private fun upcomingDates(
+        schedule: Schedule, today: LocalDate, globalDays: List<DayOverride>,
+    ): Sequence<LocalDate> = sequence {
+        // Most active timetables have a lesson today or tomorrow.
+        yield(today)
+        val tomorrow = today.plusDays(1)
+        yield(tomorrow)
+
+        val dates = sortedSetOf<LocalDate>()
+        val first = LocalDate.parse(schedule.week1Monday)
+        for (session in schedule.sessions) {
+            if (session.mode == TimeMode.UNTIMED) continue
+            val fixed = session.scheduledDate
+            if (fixed != null) {
+                if (fixed > tomorrow) dates.add(fixed)
+            } else {
+                val firstDay = first.plusDays(session.day - 1L)
+                for (week in session.weeks) {
+                    if (week !in 1..schedule.maxWeeks) continue
+                    val date = firstDay.plusWeeks(week - 1L)
+                    if (date > tomorrow) dates.add(date)
+                }
+            }
+        }
+        fun includeTarget(value: String?) {
+            val target = value?.let(LocalDate::parse) ?: return
+            if (target > tomorrow) dates.add(target)
+        }
+        for (rule in schedule.sessionOverrides) {
+            if (!rule.cancelled) includeTarget(rule.targetDate)
+        }
+        for (rule in schedule.dayOverrides + globalDays) {
+            if (!rule.cancelled && rule.sourceDate != null) includeTarget(rule.date)
+        }
+        yieldAll(dates)
     }
 
     fun conflicts(items: List<Occurrence>): List<List<Occurrence>> {

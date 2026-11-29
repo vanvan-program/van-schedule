@@ -31,7 +31,7 @@ class NavigationMotionTest {
         runBlocking {
             previous = store.prefs()
             store.save(s)
-            store.updatePreferences { it.copy(activeScheduleId = s.id, theme = "light", showInactive = false, reminders = false) }
+            store.updatePreferences { it.copy(activeScheduleId = s.id, theme = "light", autoSkipEmptyWeekend = false, showInactive = false, reminders = false) }
         }
         ui.waitUntil(10000) { ui.onAllNodesWithText(s.name).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithTag("week-selector").performClick()
@@ -62,7 +62,7 @@ class NavigationMotionTest {
         ui.onNodeWithText("课表", useUnmergedTree = true).performClick()
         ui.mainClock.advanceTimeBy(800)
         ui.mainClock.autoAdvance = true
-        ui.onNodeWithText("第2周 ▾").assertIsDisplayed()
+        ui.onNode(hasTestTag("week-selector") and hasText("第2周")).assertIsDisplayed()
         ui.onNodeWithTag("tab-indicator").assertIsDisplayed()
         screenshot("motion-tabs-restored.png")
     }
@@ -76,11 +76,11 @@ class NavigationMotionTest {
             ui.onNodeWithText("调整 ${occurrence.date} ${occurrence.start} 的课程").assertExists()
             screenshot("motion-detail-$theme.png")
             ui.onNodeWithContentDescription("返回").performClick()
-            ui.onNodeWithText("第2周 ▾").assertIsDisplayed()
+            ui.onNode(hasTestTag("week-selector") and hasText("第2周")).assertIsDisplayed()
             ui.onNodeWithTag("grid-course-${occurrence.id}").assertIsDisplayed()
             screenshot("motion-grid-$theme.png")
         }
         ui.activityRule.scenario.recreate()
-        ui.onNodeWithText("第2周 ▾").assertIsDisplayed()
+        ui.onNode(hasTestTag("week-selector") and hasText("第2周")).assertIsDisplayed()
     }
 }

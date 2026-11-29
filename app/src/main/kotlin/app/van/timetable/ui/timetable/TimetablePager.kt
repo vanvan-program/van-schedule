@@ -26,17 +26,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 // A century on either side of the initial date; avoid giant pager indices whose
 // layout estimates lose pixel precision when converted to Float.
 internal const val DAY_PAGER_ANCHOR = 36_500
 internal const val DAY_PAGER_COUNT = DAY_PAGER_ANCHOR * 2 + 1
+private val pageCorner = RoundedCornerShape(8.dp)
 
-private val movingPageCorners = List(15) { RoundedCornerShape(it.dp) }
-
-/** 一周一页的横向分页容器：逐页缩放/淡出，翻页停稳后回馈触感。 */
+/** The grid tracks the finger at full scale. A narrow gap separates adjacent pages. */
 @Composable
 internal fun TimetablePager(
     state: PagerState,
@@ -58,6 +56,7 @@ internal fun TimetablePager(
     HorizontalPager(
         state = state,
         modifier = modifier,
+        pageSpacing = 4.dp,
         userScrollEnabled = userScrollEnabled,
         key = { it },
         // Keep the source card attached when its long press pages across an edge.
@@ -72,19 +71,13 @@ internal fun TimetablePager(
                 snapPositionalThreshold = 0.18f,
             ),
     ) { page ->
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                val rawOffset = (state.currentPage - page) + state.currentPageOffsetFraction
-                val offset = rawOffset.absoluteValue.coerceIn(0f, 1f)
-                alpha = 1f - 0.14f * offset
-                val scale = 1f - 0.025f * offset
-                scaleX = scale
-                scaleY = scale
-                translationX = rawOffset * 10f
-                clip = offset > 0.01f
-                if (clip) shape = movingPageCorners[(14 * offset).roundToInt()]
-            }
-        ) {
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            val distance = state.getOffsetDistanceInPages(page).absoluteValue.coerceAtMost(1f)
+            // Keep text at its native size. The moving page only changes opacity.
+            alpha = 1f - 0.10f * distance
+            shape = pageCorner
+            clip = distance > 0.01f
+        }) {
             content(page)
         }
     }

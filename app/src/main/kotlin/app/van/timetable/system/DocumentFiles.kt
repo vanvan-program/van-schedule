@@ -79,7 +79,7 @@ object DocumentFiles {
                 val bitmap = decodeImage(bytes)
                 val result =
                     try {
-                        Ocr(context).use { it.recognize("课表图片", bitmap) }
+                        withOcr(context) { it.recognize("课表图片", bitmap) }
                     } finally {
                         bitmap.recycle()
                     }
@@ -118,7 +118,7 @@ object DocumentFiles {
                 }
             renderer.use {
                 require(it.pageCount in 1..12) { "PDF最多支持12页，请单独导出课表页面" }
-                return Ocr(context).use { ocr ->
+                return withOcr(context) { ocr ->
                     (0 until it.pageCount).map { index ->
                         currentCoroutineContext().ensureActive()
                         progress("正在识别PDF第${index + 1}/${it.pageCount}页")
@@ -218,27 +218,62 @@ object DocumentFiles {
         return white
     }
 
-    private class Ocr(context: Context) : AutoCloseable {
+    private inline fun <T> withOcr(context: Context, action: (Ocr) -> T): T {
+        val root = OcrModels.acquire(context)
+        try {
+            return Ocr(root).use(action)
+        } finally {
+            OcrModels.release(root)
+        }
+    }
+
+    private object OcrModels {
+        private val names = listOf("chi_sim.traineddata", "eng.traineddata")
+        private var readers = 0
+
+        @Synchronized fun acquire(context: Context): File {
+            val root = File(context.cacheDir, "ocr")
+            if (readers == 0) {
+                val directory = File(root, "tessdata")
+                check(directory.isDirectory || directory.mkdirs()) { "无法准备本机识别模型" }
+                val oldDirectory = File(context.filesDir, "ocr/tessdata")
+                try {
+                    for (name in names) {
+                        val target = File(directory, name)
+                        val old = File(oldDirectory, name)
+                        // A previous import may already have extracted the bundled model.
+                        if (old.isFile && old.renameTo(target)) continue
+                        context.assets.open("tessdata/$name").use { input ->
+                            target.outputStream().use(input::copyTo)
+                        }
+                        old.delete()
+                    }
+                } catch (e: Throwable) {
+                    removeModels(root)
+                    throw e
+                }
+            }
+            readers++
+            return root
+        }
+
+        @Synchronized fun release(root: File) {
+            if (--readers == 0) removeModels(root)
+        }
+
+        private fun removeModels(root: File) {
+            val directory = File(root, "tessdata")
+            for (name in names) File(directory, name).delete()
+            directory.delete()
+            root.delete()
+        }
+    }
+
+    private class Ocr(root: File) : AutoCloseable {
         private val tess = TessBaseAPI()
 
         init {
             try {
-                val root = File(context.filesDir, "ocr")
-                val directory = File(root, "tessdata").apply { mkdirs() }
-                for (language in listOf("chi_sim", "eng")) {
-                    val target = File(directory, "$language.traineddata")
-                    if (!target.exists()) {
-                        val pending = File(directory, "$language.pending")
-                        try {
-                            context.assets.open("tessdata/$language.traineddata").use { input ->
-                                pending.outputStream().use(input::copyTo)
-                            }
-                            check(pending.renameTo(target)) { "无法准备本机识别模型" }
-                        } finally {
-                            pending.delete()
-                        }
-                    }
-                }
                 check(tess.init(root.absolutePath, "chi_sim+eng", TessBaseAPI.OEM_LSTM_ONLY)) {
                     "无法初始化本机识别模型"
                 }

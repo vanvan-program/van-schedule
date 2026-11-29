@@ -4,11 +4,8 @@ package app.van.timetable.ui
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
@@ -17,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -53,25 +49,6 @@ internal fun Modifier.detailEntrance(): Modifier {
             exit = scaleOut(tween(180, easing = FastOutSlowInEasing), targetScale = 0.97f),
         )
     }
-}
-
-/** Animation values are read during drawing. Static cards have no transform layer. */
-@Composable
-internal fun Modifier.coursePressFeedback(source: MutableInteractionSource): Modifier {
-    val pressed by source.collectIsPressedAsState()
-    val scale = remember { Animatable(1f) }
-    LaunchedEffect(pressed) {
-        if (!pressed && scale.value == 1f) return@LaunchedEffect
-        scale.animateTo(
-            if (pressed) 0.97f else 1f,
-            spring(dampingRatio = 0.85f, stiffness = 650f),
-        )
-    }
-    val transforming by remember { derivedStateOf { pressed || scale.value != 1f } }
-    return if (transforming) graphicsLayer {
-        scaleX = scale.value
-        scaleY = scale.value
-    } else this
 }
 
 @Composable

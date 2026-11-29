@@ -22,7 +22,7 @@
 **van-schedule** is a native Android timetable app built with Kotlin, Jetpack Compose, Room, and DataStore, accompanied by an experimental **Xiaomi Vela wearable companion**. Designed to be local-first with zero ads, no account system, and no analytics, it covers everything from multi-format schedule import to drag-and-drop rescheduling, reminders, and home-screen widgets.
 
 > [!TIP]
-> The complete chronological version history (`0.1.5` – `0.5.25`) and validation logs have been moved to **[CHANGELOG.md](CHANGELOG.md)**.
+> The complete chronological version history (`0.1.5` – `0.5.26`) and validation logs have been moved to **[CHANGELOG.md](CHANGELOG.md)**.
 
 ## Key Features
 
@@ -44,7 +44,7 @@
 
 ## Installation & Usage
 
-1. Download `van-schedule-<version>-arm64.apk` (along with SHA-256 checksums) from [GitHub Releases](https://github.com/vanvan-program/van-schedule/releases/latest).
+1. Choose an ARM64 APK. In-app updates use the smaller download, `van-schedule-<version>-arm64.apk`. Choose `van-schedule-<version>-storage.apk` for a smaller installed footprint. [Latest release and checksums](https://github.com/vanvan-program/van-schedule/releases/latest)
 2. Requires **Android 8.0+ (API 26+)**. Signed releases upgrade in place over previous official builds while keeping all data.
 3. Import an existing schedule or create one manually from the top bar, and optionally grant Notification & Exact Alarm permissions for timely reminders and widget refreshes.
 

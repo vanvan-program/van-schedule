@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -528,7 +527,7 @@ private fun GridCard(
         else -> courseTextColor(color)
     }
     val corner = if (compact) 3.dp else p.cardCornerDp.coerceIn(0f, 28f).dp
-    val shape = ContinuousRoundedRectangle(corner)
+    val shape = remember(corner) { ContinuousRoundedRectangle(corner) }
     val radiusPx = with(density) { corner.toPx() }
     var cardOrigin by remember { mutableStateOf(Offset.Zero) }
     val useStaticGlass =
@@ -550,20 +549,19 @@ private fun GridCard(
                     redraw = redrawSignal,
                 )
             )
-            .background(color.copy(alpha = (p.cardTintStrength * fillAlpha).coerceIn(0.15f, 0.92f)), shape)
+            .background(color.copy(alpha = (p.cardTintStrength * fillAlpha).coerceIn(0.15f, 0.92f)))
     } else {
-        Modifier.background(color.copy(alpha = fillAlpha), shape)
+        Modifier.background(color.copy(alpha = fillAlpha))
     }
     val verticalArrangement = when (p.cardAlignment) {
         "top" -> Arrangement.Top
         "bottom" -> Arrangement.Bottom
         else -> Arrangement.Center
     }
-    val interaction = remember { MutableInteractionSource() }
     Box(
-        modifier.width(width).height(height).coursePressFeedback(interaction)
+        modifier.width(width).height(height)
             .clip(shape).then(glassModifier)
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .clickable(onClick = onClick)
     ) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = if (compact) 0.dp else 3.dp),

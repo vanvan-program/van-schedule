@@ -14,6 +14,27 @@ class TimetablePerformanceRegressionTest {
         courses = listOf(course), sessions = listOf(morning))
     private fun instant(time: String) = Instant.parse("2026-11-02T${time}:00Z")
 
+    @Test fun editedAndRestoredSchedulesRebuildDailyLookups() {
+        val monday = LocalDate.parse(schedule.week1Monday)
+        val tuesday = monday.plusDays(1)
+        val dated = morning.copy(id = "dated", date = tuesday.toString())
+        val original = schedule.copy(sessions = listOf(morning, dated))
+        assertEquals("morning", CourseEngine.resolveDay(original, monday).single().session.id)
+        assertEquals("dated", CourseEngine.resolveDay(original, tuesday).single().session.id)
+
+        val renamed = course.copy(name = "新课程名")
+        val edited = original.copy(courses = listOf(renamed), sessions = listOf(
+            morning.copy(day = 2), dated.copy(date = monday.toString()),
+            morning.copy(id = "note", mode = TimeMode.UNTIMED)))
+        val restored = Codec.restore(Codec.backup(Backup(schedules = listOf(edited)))).schedules.single()
+        for (table in listOf(edited, restored)) {
+            val fixed = CourseEngine.resolveDay(table, monday).single()
+            assertEquals("dated", fixed.session.id)
+            assertEquals(renamed, fixed.course)
+            assertEquals("morning", CourseEngine.resolveDay(table, tuesday).single().session.id)
+        }
+    }
+
     @Test fun overlappingLessonsInvalidateAtEveryCompetingBoundary() {
         val priority = morning.copy(id = "priority", start = "08:45", end = "09:00", priority = 5)
         val mixed = schedule.copy(sessions = listOf(morning, priority))
@@ -35,6 +56,28 @@ class TimetablePerformanceRegressionTest {
             val window = CourseEngine.nextWindow(table, sunday)
             assertEquals(sessions.firstOrNull()?.id, window.occurrence?.session?.id)
             assertEquals(Instant.parse("2026-11-01T16:00:00Z"), window.until)
+        }
+    }
+
+    @Test fun sparseNextLookupAgreesWithDailyResolutionAcrossTermBoundaries() {
+        val first = LocalDate.parse(schedule.week1Monday)
+        val weekly = morning.copy(weeks = setOf(1, 4))
+        val fixed = morning.copy(id = "fixed", date = first.plusWeeks(9).toString())
+        val table = schedule.copy(maxWeeks = 4, sessions = listOf(weekly, fixed,
+            morning.copy(id = "untimed", mode = TimeMode.UNTIMED)),
+            holidays = listOf(Holiday(name = "假期", from = first.toString(), through = first.toString())),
+            dayOverrides = listOf(DayOverride(first.plusWeeks(6).toString(), cancelled = true)),
+            sessionOverrides = listOf(SessionOverride(weekly.id, first.plusWeeks(3).toString(),
+                targetDate = first.plusWeeks(5).toString())))
+        val global = listOf(6L, 7L).map { DayOverride(first.plusWeeks(it).toString(), first.toString()) }
+        val end = first.plusWeeks(10)
+        val all = generateSequence(first.minusWeeks(2)) { it.plusDays(1) }.takeWhile { it <= end }
+            .flatMap { CourseEngine.resolveDay(table, it, global) }.toList()
+        assertEquals(listOf(5L, 7L, 9L).map(first::plusWeeks), all.map { it.date })
+        for (day in -14L..70L) for (hour in listOf(7, 8, 10)) {
+            val now = first.plusDays(day).atTime(hour, 0).toInstant(java.time.ZoneOffset.UTC)
+            assertEquals(all.firstOrNull { it.endsAt(java.time.ZoneOffset.UTC) > now },
+                CourseEngine.next(table, now, global))
         }
     }
 

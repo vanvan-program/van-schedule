@@ -22,7 +22,7 @@
 **van課表**是一款以 Kotlin 與 Jetpack Compose 打造的原生 Android 本機課表應用程式（另附實驗性 **Xiaomi Vela 手環伴侶端**）。堅持本機優先、無廣告、無帳號、無第三方分析後台，涵蓋教務系統匯入、日常查課、調課同步、課前提醒與桌面小工具等完整體驗。
 
 > [!TIP]
-> 0.1.x ～ 0.5.25 的完整版本更新紀錄與驗證細節已整理至 **[CHANGELOG.md](CHANGELOG.md)**。
+> 0.1.x ～ 0.5.26 的完整版本更新紀錄與驗證細節已整理至 **[CHANGELOG.md](CHANGELOG.md)**。
 
 ## 核心功能
 
@@ -45,7 +45,7 @@
 
 ## 安裝與使用
 
-1. 前往 [GitHub Releases 最新版](https://github.com/vanvan-program/van-schedule/releases/latest) 下載 `van-schedule-<版本>-arm64.apk`（附原始碼壓縮包與 SHA-256 校驗檔）。
+1. 下載 ARM64 安裝包。省流量版為 `van-schedule-<版本>-arm64.apk`，也是應用程式內更新預設下載的版本。省儲存空間版為 `van-schedule-<版本>-storage.apk`。[最新版與 SHA-256 校驗檔](https://github.com/vanvan-program/van-schedule/releases/latest)
 2. 支援 **Android 8.0 及以上（API 26+）**，可直接覆蓋同簽章舊版保留所有課表與設定。
 3. 初次使用可從課表頁右上角選擇「匯入」或手動建立課表，並依需求授予通知與精確鬧鐘權限。
 

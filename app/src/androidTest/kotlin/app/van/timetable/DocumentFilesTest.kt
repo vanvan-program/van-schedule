@@ -171,6 +171,13 @@ class DocumentFilesTest {
                 assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
             val progress = mutableListOf<String>()
+            val names = listOf("chi_sim.traineddata", "eng.traineddata")
+            val legacy = File(context.filesDir, "ocr/tessdata").apply { mkdirs() }
+            for (name in names) {
+                context.assets.open("tessdata/$name").use { input ->
+                    File(legacy, name).outputStream().use(input::copyTo)
+                }
+            }
             val imported = read(image) { progress += it }
             assertNull("OCR must return a review document, not save a schedule", imported.backup)
             val document = requireNotNull(imported.document)
@@ -178,8 +185,10 @@ class DocumentFilesTest {
             assertEquals(1, document.pages.size)
             assertEditableChineseRecognition(document.pages.single(), "高等")
             assertTrue(progress.any { it.contains("课表图片") })
-            assertTrue(File(context.filesDir, "ocr/tessdata/chi_sim.traineddata").length() > 0)
-            assertTrue(File(context.filesDir, "ocr/tessdata/eng.traineddata").length() > 0)
+            for (name in names) {
+                assertFalse(File(legacy, name).exists())
+                assertFalse(File(context.cacheDir, "ocr/tessdata/$name").exists())
+            }
         } finally {
             bitmap.recycle()
             image.delete()

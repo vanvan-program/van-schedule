@@ -74,7 +74,10 @@ data class CourseSession(
     val place: String = "",
     val priority: Int = 0,
     val date: String? = null,
-)
+) {
+    // Derived from an immutable field. Delegated properties are outside the backup format.
+    internal val scheduledDate: LocalDate? by lazy { date?.let(LocalDate::parse) }
+}
 
 @Serializable
 data class DayOverride(
@@ -112,7 +115,16 @@ data class Schedule(
     val dayOverrides: List<DayOverride> = emptyList(),
     val sessionOverrides: List<SessionOverride> = emptyList(),
     val holidays: List<Holiday> = emptyList(),
-)
+) {
+    // These lookups belong to this immutable snapshot. A copy or restore starts with fresh indexes.
+    internal val coursesById by lazy { courses.associateBy { it.id } }
+    internal val weeklySessionsByDay by lazy {
+        sessions.asSequence().filter { it.date == null && it.mode != TimeMode.UNTIMED }.groupBy { it.day }
+    }
+    internal val sessionsByDate by lazy {
+        sessions.asSequence().filter { it.date != null && it.mode != TimeMode.UNTIMED }.groupBy { it.scheduledDate!! }
+    }
+}
 
 @Serializable
 data class Preferences(

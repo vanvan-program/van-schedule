@@ -22,11 +22,12 @@
 **van课表**是一款基于 Kotlin 与 Jetpack Compose 构建的原生 Android 本地课表应用（附带实验性 **Xiaomi Vela 手环伴侣端**）。应用坚持本地优先、无广告、无账号与无第三方统计后台，覆盖从教务网页/文件导入到日常查课、调课、提醒与桌面小组件的完整使用体验。
 
 > [!TIP]
-> 0.1.x ～ 0.5.25 的完整版本更新记录与验证明细已整理至 **[CHANGELOG.md](CHANGELOG.md)**。
+> 0.1.x ～ 0.5.26 的完整版本更新记录与验证明细已整理至 **[CHANGELOG.md](CHANGELOG.md)**。
 
-## 0.5.25 日期与时分选择
+## 0.5.26 翻周动效、查课速度与安装体积
 
-- 自定义课程与单次调课可以用滚轮或键盘调整起止时间。设置假期时，在同一日历内选择首尾日期即可跨月连选。[更新日志](CHANGELOG.md)
+- 周课表翻页时文字保持原大小，整周查课与「下一节」查询更快。离线 OCR 在识别结束后释放临时字库。
+- 省流量版的 APK 更小，省存储版的安装占用更小。两种版本均支持覆盖安装。[下载与校验](https://github.com/vanvan-program/van-schedule/releases/tag/v0.5.26)
 
 ## 核心功能
 
@@ -49,7 +50,7 @@
 
 ## 安装与使用
 
-1. 前往 [GitHub Releases 最新版](https://github.com/vanvan-program/van-schedule/releases/latest) 下载 `van-schedule-<版本>-arm64.apk`（附源码包与 SHA-256 校验文件）。
+1. 从发布页选择 ARM64 安装包。省流量版为 `van-schedule-<版本>-arm64.apk`，也是应用内更新默认下载的包。省存储版为 `van-schedule-<版本>-storage.apk`。[最新版与 SHA-256 校验](https://github.com/vanvan-program/van-schedule/releases/latest)
 2. 支持 **Android 8.0 及以上（API 26+）**，可直接覆盖同签名旧版保留全部课表与设置。
 3. 首次使用建议在课表页右上角选择「导入」或手动新建课表，并按需在设置中授予通知与精确闹钟权限以启用课前提醒与小组件准时刷新。
 
