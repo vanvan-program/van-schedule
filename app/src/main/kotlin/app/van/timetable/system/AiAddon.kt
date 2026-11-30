@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import app.van.timetable.domain.ApkAsset
+import app.van.timetable.domain.UpdateCheck
 import app.van.timetable.domain.DocumentCourseRow
 import app.van.timetable.domain.DocumentRecognition
 import org.json.JSONArray
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
+import java.io.InputStream
 import java.net.URL
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -19,6 +21,13 @@ internal object AiAddon {
     const val PACKAGE = "app.van.timetable.ai"
     private const val ASSET = "van-ai-assistant-1.2.apk"
     private const val MAX_BYTES = 32 * 1024 * 1024
+    // Pin the published extension independently of the host version.
+    private val release = ApkAsset(
+        name = ASSET,
+        url = "${UpdateChecker.RELEASES_URL}/download/v0.5.29/$ASSET",
+        sha256 = "772782bce7299a4c820492ac6d141d0ff228e1bd30209f9bd7a853ac1f7f168c",
+        size = 1_244_781L,
+    )
     enum class Status { Missing, Installed, Update, Incompatible }
 
     fun intent() = Intent().setClassName(PACKAGE, "$PACKAGE.AssistantActivity")
@@ -54,38 +63,20 @@ internal object AiAddon {
         }
     }
 
-    /** Both the local picker and the user-triggered download go through the same checks. */
-    suspend fun prepare(context: Context, local: Uri?): File {
+    /** Both installation paths verify the extension package, signer and minimum version. */
+    suspend fun prepare(
+        context: Context, local: Uri?, useMirror: Boolean, preferredSource: String,
+        onSource: suspend (name: String, attempt: Int, count: Int) -> Unit,
+    ): File {
         val directory = File(context.cacheDir, "updates").apply { mkdirs() }
         val temp = File.createTempFile("van-ai-", ".apk", directory)
-        var connection: HttpURLConnection? = null
         try {
-            val stream = if (local != null) {
-                context.contentResolver.openInputStream(local) ?: throw IOException("无法读取所选文件")
+            if (local == null) {
+                val sources = UpdateCheck.downloadSources(release.url, useMirror, preferredSource)
+                downloadFromSources(release, sources, temp, onSource)
             } else {
-                val hostVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName
-                val url = URL("${UpdateChecker.RELEASES_URL}/download/v$hostVersion/$ASSET")
-                val http = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 20000
-                }
-                connection = http
-                if (http.responseCode != 200) throw IOException("在线扩展暂不可用，可选择本地扩展 APK")
-                http.inputStream
-            }
-            stream.use { input ->
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(32768)
-                    var size = 0L
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        size += count
-                        if (size > MAX_BYTES) throw IOException("扩展文件过大")
-                        output.write(buffer, 0, count)
-                    }
-                }
+                val input = context.contentResolver.openInputStream(local) ?: throw IOException("无法读取所选文件")
+                input.use { copyLocal(it, temp) }
             }
             val info = context.packageManager.getPackageArchiveInfo(temp.path, 0)
             if (info?.packageName != PACKAGE || !UpdateInstaller.sameSigner(context, temp))
@@ -96,8 +87,47 @@ internal object AiAddon {
             if (!temp.renameTo(target)) throw IOException("无法保存扩展，请重试")
             return target
         } finally {
-            connection?.disconnect()
             temp.delete()
+        }
+    }
+
+    internal suspend fun downloadFromSources(
+        asset: ApkAsset, sources: List<String>, temp: File,
+        onSource: suspend (name: String, attempt: Int, count: Int) -> Unit,
+    ) {
+        val jobContext = currentCoroutineContext()
+        var failure: IOException? = null
+        for ((index, source) in sources.withIndex()) {
+            jobContext.ensureActive()
+            val name = if (source == asset.url) UpdateCheck.GITHUB else URL(source).host
+            onSource(name, index + 1, sources.size)
+            try {
+                transferApk(source, asset, "ai-assistant", temp, index < sources.lastIndex) { _, _ ->
+                    jobContext.ensureActive()
+                }
+                if (!UpdateInstaller.matchesAsset(temp, asset)) throw IOException("扩展文件校验失败")
+                return
+            } catch (e: IOException) {
+                failure = e
+                // Discard failed responses before moving on to another source.
+                if (temp.exists() && !temp.delete()) throw IOException("无法清理扩展下载缓存", e)
+            }
+        }
+        throw IOException("在线下载失败，可重试或选择本地扩展 APK。${failure?.localizedMessage.orEmpty()}", failure)
+    }
+
+    private suspend fun copyLocal(input: InputStream, destination: File) {
+        destination.outputStream().use { output ->
+            val buffer = ByteArray(32768)
+            var size = 0L
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val count = input.read(buffer)
+                if (count < 0) break
+                size += count
+                if (size > MAX_BYTES) throw IOException("扩展文件过大")
+                output.write(buffer, 0, count)
+            }
         }
     }
 }

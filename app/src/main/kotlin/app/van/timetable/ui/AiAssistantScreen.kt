@@ -33,6 +33,7 @@ internal fun AiAssistantScreen(schedule: Schedule?, prefs: Preferences, vm: VanV
     var canInstall by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var filePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var sourceLabel by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var launchedFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -50,11 +51,17 @@ internal fun AiAssistantScreen(schedule: Schedule?, prefs: Preferences, vm: VanV
     fun prepare(uri: Uri?) {
         if (busy) return
         busy = true
+        filePath = null
+        sourceLabel = ""
         message = ""
         confirmation = ""
         scope.launch {
             try {
-                filePath = withContext(Dispatchers.IO) { AiAddon.prepare(context, uri).absolutePath }
+                filePath = withContext(Dispatchers.IO) {
+                    AiAddon.prepare(context, uri, prefs.useDownloadMirror, prefs.preferredDownloadSource) { name, attempt, count ->
+                        withContext(Dispatchers.Main.immediate) { sourceLabel = "$name（$attempt/$count）" }
+                    }.absolutePath
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -102,9 +109,12 @@ internal fun AiAssistantScreen(schedule: Schedule?, prefs: Preferences, vm: VanV
                     OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy) {
                         Text("选择本地扩展 APK")
                     }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (busy) {
+                        if (sourceLabel.isNotEmpty()) Text("正在下载 · $sourceLabel")
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                     filePath?.let { path ->
-                        Text("扩展已通过签名校验")
+                        Text(if (sourceLabel.isEmpty()) "扩展已通过签名校验" else "扩展已校验 · $sourceLabel")
                         if (!canInstall) {
                             TextButton(onClick = { UpdateInstaller.openInstallSettings(context) }) {
                                 Text("允许 van课表安装扩展")

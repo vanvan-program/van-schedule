@@ -13,6 +13,49 @@ class UpdateSourcesTest {
     private val page = "https://github.com/vanvan-program/van-schedule/releases"
     private val meta = """{"tag_name":"v1.2.0","html_url":"$page/tag/v1.2.0","assets":[{"name":"test.apk","browser_download_url":"$page/download/v1.2.0/test.apk"}]}"""
 
+    @Test fun addonRetriesUnavailableAndCorruptSourcesAndKeepsOnlyVerifiedBytes() = kotlinx.coroutines.runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val good = "abc".toByteArray()
+        server.createContext("/offline") { exchange ->
+            exchange.use { it.sendResponseHeaders(503, -1) }
+        }
+        for ((path, bytes) in mapOf("/invalid" to "bad".toByteArray(), "/valid" to good)) {
+            server.createContext(path) { exchange ->
+                exchange.use {
+                    it.sendResponseHeaders(200, bytes.size.toLong())
+                    it.responseBody.write(bytes)
+                }
+            }
+        }
+        val file = File.createTempFile("addon", ".apk")
+        server.start()
+        try {
+            val base = "http://127.0.0.1:${server.address.port}"
+            val asset = ApkAsset("extension.apk", "$base/valid",
+                sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", size = 3)
+            val attempts = mutableListOf<Int>()
+            AiAddon.downloadFromSources(asset, listOf("$base/offline", "$base/invalid", asset.url), file) { _, i, total ->
+                assertEquals(3, total)
+                attempts += i
+            }
+            assertEquals(listOf(1, 2, 3), attempts)
+            assertArrayEquals(good, file.readBytes())
+            val direct = UpdateCheck.downloadSources("$base/invalid", false, "ghfast.top")
+            val error = runCatching {
+                AiAddon.downloadFromSources(asset.copy(url = direct.single()), direct, file) { name, i, count ->
+                    assertEquals(UpdateCheck.GITHUB, name)
+                    assertEquals(1, i)
+                    assertEquals(1, count)
+                }
+            }.exceptionOrNull()
+            assertTrue(error is IOException)
+            assertFalse(file.exists())
+        } finally {
+            server.stop(0)
+            file.delete()
+        }
+    }
+
     @Test fun checkUsesWorkingMirrorWhenOfficialApiFails() {
         val urls = mutableListOf<String>()
         val release = UpdateChecker.latestRelease("1.0", "auto", { url, _, _ ->

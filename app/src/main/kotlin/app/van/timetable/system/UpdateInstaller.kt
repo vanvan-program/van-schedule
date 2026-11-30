@@ -221,14 +221,17 @@ object UpdateInstaller {
         return a.contentEquals(b)
     }
 
-    private fun verifyFile(context: Context, file: File, asset: ApkAsset): Boolean {
+    private fun verifyFile(context: Context, file: File, asset: ApkAsset): Boolean =
+        matchesAsset(file, asset) && sameSigner(context, file)
+
+    internal fun matchesAsset(file: File, asset: ApkAsset): Boolean {
         val expectedSize = asset.size
         if (expectedSize != null && expectedSize > 0 && file.length() != expectedSize) return false
         if (asset.sha256 != null) {
             val actual = runCatching { sha256(file) }.getOrNull() ?: return false
             if (!actual.equals(asset.sha256, ignoreCase = true)) return false
         }
-        return sameSigner(context, file)
+        return true
     }
 
     private fun sha256(file: File): String {

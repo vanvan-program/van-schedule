@@ -22,11 +22,13 @@
 **van-schedule** is a native Android timetable app built with Kotlin, Jetpack Compose, Room, and DataStore, accompanied by an experimental **Xiaomi Vela wearable companion**. Designed to be local-first with zero ads, no account system, and no analytics, it covers everything from multi-format schedule import to drag-and-drop rescheduling, reminders, and home-screen widgets.
 
 > [!TIP]
-> Version history through 0.5.29 is in [CHANGELOG.md](CHANGELOG.md).
+> Version history through 0.5.30 is in [CHANGELOG.md](CHANGELOG.md).
 
 ### Optional AI assistant
 
 The optional extension supports confirmed one-time class moves, study sessions in free periods, and editable assignment or exam reminders from screenshots. OCR runs on the phone. Only the reviewed text is submitted to the configured model.
+
+Extension downloads use the mirror and preferred source selected in the version settings. With mirrors disabled, downloads go directly to GitHub.
 
 Install the separate AI extension from Settings to ask about the next seven days or turn a class announcement into an editable draft. The main app never downloads the extension automatically. Configure your own HTTPS Chat Completions endpoint, model and API key in the extension. You can preview and attach a timetable summary to a question. Announcement recognition sends only the pasted text.
 
