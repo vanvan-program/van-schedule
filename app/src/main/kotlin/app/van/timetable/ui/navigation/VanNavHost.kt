@@ -173,6 +173,11 @@ internal fun VanNavHost(env: VanNavHostEnv) {
         VanRoute.AppearanceMotion -> AppearanceMotionPage(state.preferences, vm, state.active)
         VanRoute.Notifications -> NotificationSettings(state.preferences, vm)
         VanRoute.Band -> BandScreen(state)
+        is VanRoute.AiAssistant -> AiAssistantScreen(active, state.preferences, vm, route.notice) { source ->
+            vm.documentDrafts.clear()
+            vm.documentSource.value = source
+            nav("document")
+        }
         VanRoute.Widgets -> WidgetGallery(state, vm)
         VanRoute.Backup ->
             BackupScreen(

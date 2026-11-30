@@ -59,7 +59,7 @@ $apkDir = Join-Path $repo 'app/build/outputs/apk/release'
 $provenanceFile = Join-Path $apkDir 'van-release-provenance.json'
 if (!$SkipBuild) {
     Write-Host "构建 $tag ($commit)"
-    & (Join-Path $repo 'build-local.ps1') -Tasks ':app:assembleRelease'
+    & (Join-Path $repo 'build-local.ps1') -Tasks @(':app:assembleRelease', ':ai-assistant:assembleRelease')
     if ($LASTEXITCODE -ne 0) { throw "Release APK 构建失败，退出码 $LASTEXITCODE。" }
 }
 Assert-ReleaseSource
@@ -74,6 +74,16 @@ if ($metadata.applicationId -cne 'app.van.timetable' -or $metadata.variantName -
 }
 
 $apkPath = Join-Path $apkDir $apk.outputFile
+$aiDir = Join-Path $repo 'ai-assistant/build/outputs/apk/release'
+$aiMetadata = Get-Content (Join-Path $aiDir 'output-metadata.json') -Raw | ConvertFrom-Json
+$ai = $aiMetadata.elements | Select-Object -First 1
+if ($aiMetadata.applicationId -cne 'app.van.timetable.ai' -or $aiMetadata.variantName -cne 'release' -or
+    $aiMetadata.elements.Count -ne 1 -or $ai.outputFile -cne 'ai-assistant-release.apk') {
+    throw 'AI 扩展安装包与预期的包名或 Release 变体不符。'
+}
+$aiPath = Join-Path $aiDir $ai.outputFile
+$aiName = "van-ai-assistant-$($ai.versionName).apk"
+$aiHash = (Get-FileHash -LiteralPath $aiPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $apkHash = (Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $archive = [IO.Compression.ZipFile]::OpenRead($apkPath)
 try {
@@ -90,11 +100,11 @@ if ($SkipBuild) {
         throw '找不到构建记录。请先正常执行一次发版脚本。'
     }
     $previous = Get-Content -LiteralPath $provenanceFile -Raw -Encoding utf8 | ConvertFrom-Json
-    if ($previous.commit -cne $commit -or $previous.sha256 -cne $apkHash) {
+    if ($previous.commit -cne $commit -or $previous.sha256 -cne $apkHash -or $previous.aiSha256 -cne $aiHash) {
         throw '已有 APK 的构建提交或摘要不符，请重新构建。'
     }
 } else {
-    @{commit = $commit; sha256 = $apkHash} | ConvertTo-Json -Compress |
+    @{commit = $commit; sha256 = $apkHash; aiSha256 = $aiHash} | ConvertTo-Json -Compress |
         Set-Content -LiteralPath $provenanceFile -Encoding utf8
 }
 
@@ -108,11 +118,12 @@ $staging = Join-Path $releaseRoot ('.release-' + [guid]::NewGuid().ToString('N')
 New-Item -ItemType Directory -Path $staging | Out-Null
 try {
     Copy-Item -LiteralPath $apkPath -Destination (Join-Path $staging $apkName)
+    Copy-Item -LiteralPath $aiPath -Destination (Join-Path $staging $aiName)
     $sourcePath = Join-Path $staging $sourceName
     git -C $repo archive --format=zip "--prefix=van-schedule-$Version/" -o $sourcePath $commit
     if ($LASTEXITCODE -ne 0) { throw "源码归档失败：$commit" }
 
-    $sums = foreach ($name in @($apkName, $sourceName)) {
+    $sums = foreach ($name in @($apkName, $aiName, $sourceName)) {
         $hash = (Get-FileHash -LiteralPath (Join-Path $staging $name) -Algorithm SHA256).Hash.ToLowerInvariant()
         "$hash  $name"
     }
@@ -120,7 +131,7 @@ try {
     [IO.File]::WriteAllLines((Join-Path $staging $sumsName), $sums, [Text.UTF8Encoding]::new($false))
     Assert-ReleaseSource
     if (Test-Path -LiteralPath $releaseDir) {
-        foreach ($name in @($apkName, $sourceName, $sumsName)) {
+        foreach ($name in @($apkName, $aiName, $sourceName, $sumsName)) {
             $existing = Join-Path $releaseDir $name
             if (!(Test-Path -LiteralPath $existing -PathType Leaf) -or
                 (Get-FileHash -LiteralPath $existing).Hash -cne (Get-FileHash -LiteralPath (Join-Path $staging $name)).Hash) {

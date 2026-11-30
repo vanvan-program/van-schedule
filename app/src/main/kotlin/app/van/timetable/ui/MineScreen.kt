@@ -48,6 +48,7 @@ fun Mine(state: VanState, nav: (String) -> Unit) {
                     SettingRow("routines", "作息管理", "每节课的起止时间"),
                     SettingRow("holidays", "节假日设置", "放假与调休日期"),
                     SettingRow("days", "调课管理", "单日停课、换课与补课"),
+                    SettingRow("ai", "AI 课表助手", "可选扩展 · 使用自己的 API"),
                 ),
             onOpen = nav,
         )

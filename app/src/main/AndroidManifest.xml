@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="app.van.timetable.ai" /></queries>
+    <permission android:name="app.van.timetable.permission.NOTICE_OCR" android:protectionLevel="signature" />
+    <uses-permission android:name="app.van.timetable.ai.permission.OPEN" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -9,6 +12,7 @@
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
         <activity android:name=".school.SchoolActivity" android:exported="false"/>
+        <activity android:name=".system.NoticeOcrActivity" android:exported="true" android:permission="app.van.timetable.permission.NOTICE_OCR"/>
         <activity android:name=".LicenseActivity" android:exported="false"/>
         <activity android:name=".widget.WidgetSettingsActivity" android:exported="true" android:theme="@style/Theme.Van"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter></activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>

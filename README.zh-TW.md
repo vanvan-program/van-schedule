@@ -22,7 +22,13 @@
 **van課表**是一款以 Kotlin 與 Jetpack Compose 打造的原生 Android 本機課表應用程式（另附實驗性 **Xiaomi Vela 手環伴侶端**）。堅持本機優先、無廣告、無帳號、無第三方分析後台，涵蓋教務系統匯入、日常查課、調課同步、課前提醒與桌面小工具等完整體驗。
 
 > [!TIP]
-> 0.1.x ～ 0.5.26 的完整版本更新紀錄與驗證細節已整理至 **[CHANGELOG.md](CHANGELOG.md)**。
+> 版本更新紀錄見 [CHANGELOG.md](CHANGELOG.md)。
+
+### 選用 AI 課表助手
+
+選用的擴充套件支援確認後單次調課、依空堂安排複習，以及從截圖擷取作業和考試提醒。截圖在手機辨識，核對後才會送出文字。
+
+主程式預設不下載 AI 擴充套件。需要時可到設定中安裝，填入自己的 HTTPS Chat Completions 網址、模型名稱和 API 金鑰。問答可預覽並附上未來七天的課程摘要。辨識上課通知只傳送貼上的文字，課程草稿可在儲存前逐項核對。
 
 ## 核心功能
 
@@ -53,7 +59,7 @@
 
 - 課程資料儲存於本機 **Room** 資料庫，偏好設定使用 **DataStore**；**不參與 Android 自動雲端備份**，無廣告亦無第三方分析 SDK。
 - PDF、Excel 與圖片 OCR 均於**本機離線執行**，不上傳任何課表檔案或辨識結果；匯出備份不含登入 Cookie、帳號密碼或系統授權。
-- 宣告權限：`INTERNET`（用於教務網頁匯入與手動檢查更新）、`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`。檔案存取透過 SAF / FileProvider 完成，不需廣泛儲存空間、相機、位置或藍牙權限。
+- 宣告權限：`INTERNET`（用於教務網頁、手動檢查與下載更新，以及主動下載 AI 擴充套件）、`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`。檔案存取透過 SAF / FileProvider 完成，不需廣泛儲存空間、相機、位置或藍牙權限。
 
 ## 技術棧與專案結構
 

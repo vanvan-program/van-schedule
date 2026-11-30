@@ -1,0 +1,38 @@
+// 原版升级使用本地私有配置；源码包不包含签名密码或密钥。
+def originalSigningFile = rootProject.file('signing.properties')
+def originalSigning = new Properties()
+if (originalSigningFile.exists()) {
+    originalSigningFile.withInputStream { originalSigning.load(it) }
+    ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].each { name ->
+        if (!originalSigning.getProperty(name)) throw new GradleException("signing.properties 缺少 ${name}")
+    }
+    def keyStore = java.security.KeyStore.getInstance('JKS')
+    rootProject.file(originalSigning.storeFile).withInputStream {
+        keyStore.load(it, originalSigning.storePassword.toCharArray())
+    }
+    if (!keyStore.isKeyEntry(originalSigning.keyAlias)) throw new GradleException('原版签名配置不包含私钥')
+    def fingerprint = java.security.MessageDigest.getInstance('SHA-256')
+        .digest(keyStore.getCertificate(originalSigning.keyAlias).encoded).encodeHex().toString()
+    if (fingerprint != '2787e9a025cbd6606ac2ec05415432513ada6732360ce4dc2abb22e049e938bf') {
+        throw new GradleException('签名证书与原版 0.2.5 不同，不能用于覆盖升级')
+    }
+}
+
+android {
+    if (originalSigningFile.exists()) {
+        signingConfigs {
+            original {
+                storeFile rootProject.file(originalSigning.storeFile)
+                storePassword originalSigning.storePassword
+                keyAlias originalSigning.keyAlias
+                keyPassword originalSigning.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        if (originalSigningFile.exists()) {
+            debug.signingConfig signingConfigs.original
+            release.signingConfig signingConfigs.original
+        }
+    }
+}

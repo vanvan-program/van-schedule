@@ -50,6 +50,11 @@ class InAppUpdateTest {
         assertEquals(13595777L, apk.size)
     }
 
+    @Test fun optionalAssistantIsNeverSelectedForMainAppUpdates() {
+        val addon = ApkAsset("van-ai-assistant-1.0.apk", "https://example.com/ai.apk")
+        assertNull(UpdateCheck.pickApk(listOf(addon)))
+    }
+
     @Test fun ignoresSourceZipAndChecksumFiles() {
         val release = UpdateCheck.parseLatestReleaseJson(json)!!
         assertFalse(release.apk!!.name.endsWith(".zip"))

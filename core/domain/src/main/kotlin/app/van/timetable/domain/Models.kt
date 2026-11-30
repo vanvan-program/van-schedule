@@ -25,7 +25,10 @@ data class Section(
     val start: String,
     val end: String,
     val label: String = "",
-)
+) {
+    internal val startTime: LocalTime by lazy { LocalTime.parse(start) }
+    internal val endTime: LocalTime by lazy { LocalTime.parse(end) }
+}
 
 @Serializable
 data class TimeRoutine(
@@ -117,6 +120,7 @@ data class Schedule(
     val holidays: List<Holiday> = emptyList(),
 ) {
     // These lookups belong to this immutable snapshot. A copy or restore starts with fresh indexes.
+    internal val firstMonday: LocalDate by lazy { LocalDate.parse(week1Monday) }
     internal val coursesById by lazy { courses.associateBy { it.id } }
     internal val weeklySessionsByDay by lazy {
         sessions.asSequence().filter { it.date == null && it.mode != TimeMode.UNTIMED }.groupBy { it.day }

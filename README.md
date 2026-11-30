@@ -22,7 +22,17 @@
 **van课表**是一款基于 Kotlin 与 Jetpack Compose 构建的原生 Android 本地课表应用（附带实验性 **Xiaomi Vela 手环伴侣端**）。应用坚持本地优先、无广告、无账号与无第三方统计后台，覆盖从教务网页/文件导入到日常查课、调课、提醒与桌面小组件的完整使用体验。
 
 > [!TIP]
-> 0.1.x ～ 0.5.26 的完整版本更新记录与验证明细已整理至 **[CHANGELOG.md](CHANGELOG.md)**。
+> 版本更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 0.5.29 可选 AI 课表助手
+
+主程序默认只安装课表。需要 AI 时，打开「设置 → AI 课表助手」下载扩展，或选择单独取得的 `van-ai-assistant-1.2.apk`。已安装旧版扩展的用户可覆盖更新并保留 API 配置。
+
+扩展支持自填 HTTPS 地址、模型名和 API Key 的 OpenAI 兼容 Chat Completions 接口。问答可勾选并预览未来七天的课程摘要；识别通知仅发送粘贴的文字，结果在课表内核对后保存。API 配置由 Android Keystore 加密保存在扩展内。
+
+- **一句话调课**会列出原课和无冲突的候选节次，点确认后只调整所选日期的这一次。
+- **复习计划**按当前课表的实际上课时间寻找考前空档，显示每次的日期与起止时间，支持复制。
+- **截图待办**先在本机提取文字。核对后再发送给文本模型，作业与考试可以分别修改内容、地点和截止或开考时间，再设置单独提醒。待提醒事项在扩展内管理，卸载扩展会取消这些提醒。
 
 ## 0.5.26 翻周动效、查课速度与安装体积
 
@@ -58,7 +68,7 @@
 
 - 课程数据保存于本机 **Room** 数据库，偏好设置使用 **DataStore**；**不参与 Android 自动云备份**，无广告、无分析 SDK。
 - PDF、Excel、图片 OCR 均在**本机离线完成**，不上传任何课表文件或识别结果；导出备份不含登录 Cookie、账号密码或系统授权。
-- 显式声明权限：`INTERNET`（用于教务网页导入与手动检查更新）、`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`。文件读写通过 SAF / FileProvider 完成，无需广泛存储、相机、位置或蓝牙权限。
+- 显式声明权限：`INTERNET`（用于教务网页、手动检查与下载更新，以及主动下载 AI 扩展）、`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`。文件读写通过 SAF / FileProvider 完成，无需广泛存储、相机、位置或蓝牙权限。
 
 ## 技术栈与项目结构
 

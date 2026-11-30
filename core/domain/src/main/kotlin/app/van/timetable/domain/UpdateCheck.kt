@@ -78,7 +78,10 @@ object UpdateCheck {
 
     /** 优先 arm64 安装包（本应用只发 arm64），没有时取第一个 APK，忽略源码 ZIP。 */
     fun pickApk(assets: List<ApkAsset>): ApkAsset? {
-        val apks = assets.filter { it.url.isNotBlank() && it.name.endsWith(".apk", ignoreCase = true) }
+        val apks = assets.filter {
+            it.url.isNotBlank() && it.name.endsWith(".apk", ignoreCase = true) &&
+                !it.name.startsWith("van-ai-", ignoreCase = true)
+        }
         return apks.firstOrNull { it.name.contains("arm64", ignoreCase = true) } ?: apks.firstOrNull()
     }
 

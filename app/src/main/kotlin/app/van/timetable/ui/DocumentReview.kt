@@ -59,7 +59,9 @@ private fun DocumentReviewPage(
                 Text("核对识别结果", style = MaterialTheme.typography.headlineSmall)
                 Text(source.name, fontWeight = FontWeight.Medium)
                 Muted("${source.kind} · ${rows.size}个课程时段。点击课程可修改识别内容，缺少的信息请对照原课表补全。")
-                if (source.kind != "Excel")
+                if (source.kind == "AI 通知")
+                    Muted("请对照通知原文核对课程。日期或钟点未换算成周次和节次，需按实际校历与作息填写。")
+                else if (source.kind != "Excel")
                     Muted("图片与PDF在本机识别。请使用包含星期、节次和周次的清晰完整课表；仅一周的截图通常不包含整个学期周次。")
                 pages
                     .flatMap { it.warnings }

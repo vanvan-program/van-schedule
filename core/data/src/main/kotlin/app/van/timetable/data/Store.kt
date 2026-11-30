@@ -90,6 +90,18 @@ class Store(private val context: Context) {
         }
     }
 
+    suspend fun moveOnce(original: Schedule, days: List<DayOverride>, move: AssistantPlanner.Move,
+                         occurrenceId: String, slot: AssistantPlanner.Slot) {
+        db.withTransaction {
+            val current = find(original.id) ?: error("课表已删除，请重新选择。")
+            val latestDays = prefs().globalDayOverrides
+            val before = AssistantPlanner.sourceLessons(original, days, move).singleOrNull { it.id == occurrenceId }
+            val after = AssistantPlanner.sourceLessons(current, latestDays, move).singleOrNull { it.id == occurrenceId }
+            require(before != null && before == after && current.zone == original.zone) { "原课程已变更，请重新核对调课时段。" }
+            save(AssistantPlanner.applyMove(current, latestDays, move, occurrenceId, slot, LocalDateTime.now(ZoneId.of(current.zone))))
+        }
+    }
+
     suspend fun delete(id: String) {
         lock.withLock {
             db.schedules().delete(id)

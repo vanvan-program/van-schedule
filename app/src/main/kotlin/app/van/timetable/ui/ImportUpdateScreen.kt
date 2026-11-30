@@ -73,7 +73,7 @@ internal fun ImportUpdateScreen(
                 val analysis = plan
                 if (analysis == null) Muted("正在核对课程安排…")
                 else analysis.fold(onSuccess = { update ->
-                    ImportUpdateReview(update, busy) { preview ->
+                    ImportUpdateReview(update, busy, imported.source == "AI 通知导入") { preview ->
                         vm.applyImportUpdate(update, preview, finished)
                     }
                 }, onFailure = { error ->
@@ -90,9 +90,13 @@ internal fun ImportUpdateScreen(
 private fun ImportUpdateReview(
     plan: ScheduleUpdate.Plan,
     busy: Boolean,
+    fromNotice: Boolean,
     save: (ScheduleUpdate.Preview) -> Unit,
 ) {
-    var choices by remember(plan) { mutableStateOf<Map<Int, Boolean>>(emptyMap()) }
+    var choices by remember(plan, fromNotice) {
+        mutableStateOf<Map<Int, Boolean>>(if (fromNotice) plan.differences.filter { it.change == ScheduleUpdate.Change.REMOVED }
+            .associate { it.id to true } else emptyMap())
+    }
     val kept = choices.filterValues { it }.keys
     var result by remember(kept) { mutableStateOf<Result<ScheduleUpdate.Preview>?>(null) }
     LaunchedEffect(kept) {
@@ -103,7 +107,9 @@ private fun ImportUpdateReview(
     var showOverlaps by remember(kept) { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val differences = plan.differences
-    val unresolved = differences.count { it.issues.isNotEmpty() && it.id !in choices }
+    val unresolved = differences.count {
+        (it.issues.isNotEmpty() || fromNotice && it.before.courses.isNotEmpty()) && it.id !in choices
+    }
     val hasChanges = differences.any { it.id !in kept }
     val overlaps = preview?.newOverlaps.orEmpty()
     val canSave = !busy && hasChanges && unresolved == 0 && preview != null &&
@@ -115,6 +121,7 @@ private fun ImportUpdateReview(
             item {
                 Panel {
                     Text("保存前核对", style = MaterialTheme.typography.titleMedium)
+                    if (fromNotice) Muted("通知中未提到的课程默认保留。遇到同名课程，请核对后选择保留原安排或采用通知安排。")
                     Muted("沿用原课表的学期日期、已有节次、假期和整日调课。可对应的备注和单次调课会保留。")
                     if (differences.isEmpty()) Text("导入的课程安排与原课表一致。")
                     else Text(ScheduleUpdate.Change.entries.mapNotNull { change ->
@@ -127,7 +134,8 @@ private fun ImportUpdateReview(
                 }
             }
             items(differences.sortedBy { it.issues.isEmpty() }, key = { it.id }) { diff ->
-                UpdateDifference(diff, choices[diff.id], enabled = !busy) { keep ->
+                UpdateDifference(diff, choices[diff.id], enabled = !busy,
+                    requireChoice = fromNotice && diff.before.courses.isNotEmpty()) { keep ->
                     choices = choices + (diff.id to keep)
                 }
             }
@@ -186,6 +194,7 @@ private fun UpdateDifference(
     diff: ScheduleUpdate.Difference,
     keep: Boolean?,
     enabled: Boolean,
+    requireChoice: Boolean,
     select: (Boolean) -> Unit,
 ) {
     Panel {
@@ -195,7 +204,7 @@ private fun UpdateDifference(
         if (diff.imported.courses.isNotEmpty()) UpdateTimes("导入安排", diff.imported.sessions)
         diff.issues.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
         Column(Modifier.selectableGroup()) {
-            val useImport = keep == false || (keep == null && diff.issues.isEmpty())
+            val useImport = keep == false || (keep == null && diff.issues.isEmpty() && !requireChoice)
             UpdateChoice("采用导入安排", useImport, enabled) { select(false) }
             val keepLabel = if (diff.before.courses.isEmpty()) "跳过新增" else "保留原安排"
             UpdateChoice(keepLabel, keep == true, enabled) { select(true) }

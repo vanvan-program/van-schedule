@@ -119,6 +119,11 @@ sealed interface VanRoute {
         override val title = "提醒与手环"
     }
 
+    data class AiAssistant(val notice: Boolean = false) : VanRoute {
+        override val key = if (notice) "aiNotice" else "ai"
+        override val title = "AI 课表助手"
+    }
+
     data object Band : VanRoute {
         override val key = "band"
         override val title = "手环课表"
@@ -240,6 +245,8 @@ fun vanRouteOf(raw: String): VanRoute {
         "appearance" -> VanRoute.Appearance
         "notifications" -> VanRoute.Notifications
         "band" -> VanRoute.Band
+        "ai" -> VanRoute.AiAssistant()
+        "aiNotice" -> VanRoute.AiAssistant(notice = true)
         "widgets" -> VanRoute.Widgets
         "backup" -> VanRoute.Backup
         "about" -> VanRoute.About

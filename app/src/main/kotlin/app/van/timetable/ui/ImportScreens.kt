@@ -25,6 +25,7 @@ fun ImportEntry(selectFile: () -> Unit, nav: (String) -> Unit) {
         Text("先检查，再保存。", style = MaterialTheme.typography.headlineMedium)
         Action("选择本地课表文件", "PDF、Excel、课表图片、WakeUp、CSV和van课表备份", selectFile)
         Action("从教务系统获取", "用户在学校网页中自行登录") { nav("school") }
+        Action("AI 识别上课通知", "可选扩展 · 粘贴通知后核对课程草稿") { nav("aiNotice") }
         Panel {
             Text("支持的信息", fontWeight = FontWeight.Medium)
             Text(

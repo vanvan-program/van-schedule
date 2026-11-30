@@ -218,6 +218,11 @@ object DocumentFiles {
         return white
     }
 
+    internal fun screenshotText(context: Context, uri: Uri): String {
+        val bitmap = decodeImage(Files.readBytes(context, uri, 25 * 1024 * 1024))
+        return try { withOcr(context) { it.text(bitmap) } } finally { bitmap.recycle() }
+    }
+
     private inline fun <T> withOcr(context: Context, action: (Ocr) -> T): T {
         val root = OcrModels.acquire(context)
         try {
@@ -308,6 +313,11 @@ object DocumentFiles {
             } finally {
                 smaller.recycle()
             }
+        }
+
+        fun text(bitmap: Bitmap): String {
+            tess.setImage(bitmap)
+            return tess.getUTF8Text().orEmpty().trim()
         }
 
         private fun recognizeAtSize(name: String, bitmap: Bitmap): Pair<DocumentRecognition, Int> {

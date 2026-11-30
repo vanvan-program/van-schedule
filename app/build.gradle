@@ -3,25 +3,7 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
-// 原版升级使用本地私有配置；源码包不包含签名密码或密钥。
-def originalSigningFile = rootProject.file('signing.properties')
-def originalSigning = new Properties()
-if (originalSigningFile.exists()) {
-    originalSigningFile.withInputStream { originalSigning.load(it) }
-    ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].each { name ->
-        if (!originalSigning.getProperty(name)) throw new GradleException("signing.properties 缺少 ${name}")
-    }
-    def keyStore = java.security.KeyStore.getInstance('JKS')
-    rootProject.file(originalSigning.storeFile).withInputStream {
-        keyStore.load(it, originalSigning.storePassword.toCharArray())
-    }
-    if (!keyStore.isKeyEntry(originalSigning.keyAlias)) throw new GradleException('原版签名配置不包含私钥')
-    def fingerprint = java.security.MessageDigest.getInstance('SHA-256')
-        .digest(keyStore.getCertificate(originalSigning.keyAlias).encoded).encodeHex().toString()
-    if (fingerprint != '2787e9a025cbd6606ac2ec05415432513ada6732360ce4dc2abb22e049e938bf') {
-        throw new GradleException('签名证书与原版 0.2.5 不同，不能用于覆盖升级')
-    }
-}
+apply from: rootProject.file('gradle/original-signing.gradle')
 
 android {
     namespace 'app.van.timetable'
@@ -30,8 +12,8 @@ android {
         applicationId 'app.van.timetable'
         minSdk 26
         targetSdk 37
-        versionCode 76
-        versionName '0.5.26'
+        versionCode 79
+        versionName '0.5.29'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     buildFeatures { compose true }
@@ -39,18 +21,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    if (originalSigningFile.exists()) {
-        signingConfigs {
-            original {
-                storeFile rootProject.file(originalSigning.storeFile)
-                storePassword originalSigning.storePassword
-                keyAlias originalSigning.keyAlias
-                keyPassword originalSigning.keyPassword
-            }
-        }
-    }
     buildTypes {
-        debug { if (originalSigningFile.exists()) signingConfig signingConfigs.original }
         release {
             minifyEnabled true
             shrinkResources true
@@ -61,7 +32,6 @@ android {
                 abiFilters.addAll(providers.gradleProperty('vanReleaseAbis')
                     .getOrElse('arm64-v8a').split(',').collect { it.trim() })
             }
-            if (originalSigningFile.exists()) signingConfig signingConfigs.original
         }
     }
     packaging {
@@ -84,7 +54,7 @@ androidComponents {
 // 缺 AAR 是硬编译错误、缺签名会静默产出未签名包，两者都让失败原因指向文档而不是一堆符号缺失。
 def wearableAar = file('libs/xms-wearable-lib_1.4_release.aar')
 def allowUnsignedRelease = providers.gradleProperty('vanAllowUnsignedRelease').getOrElse('false').toBoolean()
-def unsignedReleaseMissing = !originalSigningFile.exists()
+def unsignedReleaseMissing = !rootProject.file('signing.properties').exists()
 def modulePath = project.path
 
 gradle.taskGraph.whenReady { graph ->

@@ -29,7 +29,7 @@ object CourseEngine {
 
     fun week(schedule: Schedule, date: LocalDate): Int =
         Math.floorDiv(
-            ChronoUnit.DAYS.between(LocalDate.parse(schedule.week1Monday), date).toInt(),
+            ChronoUnit.DAYS.between(schedule.firstMonday, date).toInt(),
             7,
         ) + 1
 
@@ -42,13 +42,12 @@ object CourseEngine {
 
     /** 某周周一的日期。不校验周次范围，需要校验时用 [dateAt]。 */
     fun mondayOf(schedule: Schedule, week: Int): LocalDate =
-        LocalDate.parse(schedule.week1Monday).plusWeeks((week - 1).toLong())
+        schedule.firstMonday.plusWeeks((week - 1).toLong())
 
     fun dateAt(schedule: Schedule, week: Int, day: Int): LocalDate {
         require(week in 1..schedule.maxWeeks) { "周次必须在1–${schedule.maxWeeks}之间" }
         require(day in 1..7) { "星期必须在1–7之间" }
-        return LocalDate.parse(schedule.week1Monday)
-            .plusWeeks((week - 1).toLong())
+        return schedule.firstMonday.plusWeeks((week - 1).toLong())
             .plusDays((day - 1).toLong())
     }
 
@@ -65,13 +64,10 @@ object CourseEngine {
         return sessions.map { s ->
             val start =
                 if (s.mode == TimeMode.CLOCK) LocalTime.parse(s.start)
-                else
-                    LocalTime.parse(
-                        routine.sections.first { it.number == s.startSection }.start
-                    )
+                else routine.sections.first { it.number == s.startSection }.startTime
             val end =
                 if (s.mode == TimeMode.CLOCK) LocalTime.parse(s.end)
-                else LocalTime.parse(routine.sections.first { it.number == s.endSection }.end)
+                else routine.sections.first { it.number == s.endSection }.endTime
             Occurrence(
                 "${s.id}@$display",
                 schedule.coursesById.getValue(s.courseId),
@@ -158,20 +154,8 @@ object CourseEngine {
                         val moved =
                             if (original.session.mode == TimeMode.SECTIONS)
                                 original.copy(
-                                    start =
-                                        LocalTime.parse(
-                                            newRoutine.sections
-                                                .first {
-                                                    it.number == original.session.startSection
-                                                }
-                                                .start
-                                        ),
-                                    end =
-                                        LocalTime.parse(
-                                            newRoutine.sections
-                                                .first { it.number == original.session.endSection }
-                                                .end
-                                        ),
+                                    start = newRoutine.sections.first { it.number == original.session.startSection }.startTime,
+                                    end = newRoutine.sections.first { it.number == original.session.endSection }.endTime,
                                 )
                             else original
                         result += apply(moved, override, date)
