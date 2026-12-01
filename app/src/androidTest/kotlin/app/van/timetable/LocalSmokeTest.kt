@@ -129,7 +129,9 @@ class LocalSmokeTest {
     fun editCourseAndKeepSlotsAfterRecreation() {
         val s = seed()
         ui.onNodeWithText("课程", useUnmergedTree = true).performClick()
-        ui.onNodeWithText("示例课程甲").performClick()
+        val group = hasTestTag("course-group-${s.courses.first().id}")
+        ui.waitUntil(10_000) { ui.onAllNodes(group).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(group).performClick()
         ui.onNodeWithText("编辑整门课程").performScrollTo().performClick()
         ui.onNode(hasSetTextAction() and hasText("课程名称")).performTextReplacement("编辑验证课程")
         ui.activityRule.scenario.recreate()

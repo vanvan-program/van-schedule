@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import app.van.timetable.domain.CourseEngine
 import app.van.timetable.domain.Schedule
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -108,6 +109,11 @@ internal class TimetablePagerState(
         daily = true
     }
 
+    private suspend fun PagerState.goToPage(page: Int) {
+        if (abs(page - currentPage) > 1) scrollToPage(page)
+        else animateScrollToPage(page)
+    }
+
     /** 日列表前后翻一天。 */
     fun moveDate(days: Long) {
         animate { dayPager.animateScrollToPage(dayPageOf(dayDate.plusDays(days))) }
@@ -124,11 +130,11 @@ internal class TimetablePagerState(
                         targetWeek,
                         TimetablePaging.weekdayIndex(dayDate),
                     )
-                dayPager.animateScrollToPage(dayPageOf(date))
+                dayPager.goToPage(dayPageOf(date))
             } else {
                 selectedDateState.value =
                     CourseEngine.dateAt(schedule, targetWeek, selectedWeekday + 1).toString()
-                weekPager.animateScrollToPage(TimetablePaging.pageOfWeek(targetWeek))
+                weekPager.goToPage(TimetablePaging.pageOfWeek(targetWeek))
             }
         }
     }
@@ -137,9 +143,9 @@ internal class TimetablePagerState(
     fun jumpToday(today: LocalDate) {
         animate {
             selectWeekday(today)
-            if (daily) dayPager.animateScrollToPage(dayPageOf(today))
+            if (daily) dayPager.goToPage(dayPageOf(today))
             else
-                weekPager.animateScrollToPage(
+                weekPager.goToPage(
                     TimetablePaging.pageOfWeek(
                         TimetablePaging.clampWeek(
                             CourseEngine.week(schedule, today),

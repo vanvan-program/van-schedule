@@ -97,7 +97,7 @@ private fun ImportUpdateReview(
         mutableStateOf<Map<Int, Boolean>>(if (fromNotice) plan.differences.filter { it.change == ScheduleUpdate.Change.REMOVED }
             .associate { it.id to true } else emptyMap())
     }
-    val kept = choices.filterValues { it }.keys
+    val kept = remember(choices) { choices.filterValues { it }.keys }
     var result by remember(kept) { mutableStateOf<Result<ScheduleUpdate.Preview>?>(null) }
     LaunchedEffect(kept) {
         result = withContext(Dispatchers.Default) { runCatching { plan.preview(kept) } }
@@ -107,6 +107,13 @@ private fun ImportUpdateReview(
     var showOverlaps by remember(kept) { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val differences = plan.differences
+    val sortedDifferences = remember(differences) { differences.sortedBy { it.issues.isEmpty() } }
+    val summary = remember(differences) {
+        val counts = differences.groupingBy { it.change }.eachCount()
+        ScheduleUpdate.Change.entries.mapNotNull { change ->
+            counts[change]?.let { "${change.label()} $it 项" }
+        }.joinToString(" · ")
+    }
     val unresolved = differences.count {
         (it.issues.isNotEmpty() || fromNotice && it.before.courses.isNotEmpty()) && it.id !in choices
     }
@@ -124,16 +131,14 @@ private fun ImportUpdateReview(
                     if (fromNotice) Muted("通知中未提到的课程默认保留。遇到同名课程，请核对后选择保留原安排或采用通知安排。")
                     Muted("沿用原课表的学期日期、已有节次、假期和整日调课。可对应的备注和单次调课会保留。")
                     if (differences.isEmpty()) Text("导入的课程安排与原课表一致。")
-                    else Text(ScheduleUpdate.Change.entries.mapNotNull { change ->
-                        differences.count { it.change == change }.takeIf { it > 0 }?.let { "${change.label()} $it 项" }
-                    }.joinToString(" · "))
+                    else Text(summary)
                     preview?.schedule?.let { next ->
                         if (next.maxWeeks > plan.original.maxWeeks) Muted("学期周数将延长至 ${next.maxWeeks} 周。")
                         if (next.routines != plan.original.routines) Muted("将补齐导入课程所需的节次。")
                     }
                 }
             }
-            items(differences.sortedBy { it.issues.isEmpty() }, key = { it.id }) { diff ->
+            items(sortedDifferences, key = { it.id }) { diff ->
                 UpdateDifference(diff, choices[diff.id], enabled = !busy,
                     requireChoice = fromNotice && diff.before.courses.isNotEmpty()) { keep ->
                     choices = choices + (diff.id to keep)

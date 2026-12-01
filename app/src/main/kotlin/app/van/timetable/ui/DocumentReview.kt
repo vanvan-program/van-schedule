@@ -30,9 +30,12 @@ private fun DocumentReviewPage(
     select: (Int) -> Unit,
     preview: () -> Unit,
 ) {
-    val pages =
+    val pages = remember(source, selected) {
         if (source.kind == "Excel") listOf(source.pages[selected.coerceIn(source.pages.indices)])
         else source.pages
+    }
+    val warnings = remember(pages) { pages.flatMap { it.warnings }.distinct() }
+    val hasUnresolved = remember(pages) { pages.any { it.unresolvedCount > 0 } }
     var rows by
         remember(vm, source.id, selected) {
             vm.documentDrafts.getOrPut("${source.id}:$selected") {
@@ -43,7 +46,6 @@ private fun DocumentReviewPage(
     var showText by rememberSaveable(source.id, selected) { mutableStateOf(false) }
     var confirmed by rememberSaveable(source.id, selected) { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    val rawText = pages.joinToString("\n\n") { "${it.name}\n${it.rawText}" }
     fun update(index: Int, value: DocumentCourseRow) {
         rows = rows.toMutableList().apply { set(index, value) }
         confirmed = false
@@ -63,11 +65,8 @@ private fun DocumentReviewPage(
                     Muted("请对照通知原文核对课程。日期或钟点未换算成周次和节次，需按实际校历与作息填写。")
                 else if (source.kind != "Excel")
                     Muted("图片与PDF在本机识别。请使用包含星期、节次和周次的清晰完整课表；仅一周的截图通常不包含整个学期周次。")
-                pages
-                    .flatMap { it.warnings }
-                    .distinct()
-                    .forEach { Text(it, color = LocalVan.current.blue) }
-                if (pages.sumOf { it.unresolvedCount } > 0) Muted("原文件中有内容未能完整识别，请展开原文检查遗漏。")
+                warnings.forEach { Text(it, color = LocalVan.current.blue) }
+                if (hasUnresolved) Muted("原文件中有内容未能完整识别，请展开原文检查遗漏。")
             }
         }
         if (source.kind == "Excel" && source.pages.size > 1)
@@ -98,6 +97,7 @@ private fun DocumentReviewPage(
             if (showText)
                 Panel {
                     androidx.compose.foundation.text.selection.SelectionContainer {
+                        val rawText = remember(pages) { pages.joinToString("\n\n") { "${it.name}\n${it.rawText}" } }
                         Text(rawText.ifBlank { "没有识别到文字，请换用清晰课表文件。" })
                     }
                 }

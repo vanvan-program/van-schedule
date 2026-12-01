@@ -278,16 +278,13 @@ fun CourseEditor(
                                 leadMinutes = lead.toIntOrNull(),
                             )
                         val values = slots.map { it.session(c.id) }
+                        val updatedSessions = s.sessions.filterNot { it.courseId == c.id } + values
+                        val sessionIds = updatedSessions.mapTo(hashSetOf()) { it.id }
                         val candidate =
                             s.copy(
                                 courses = s.courses.filterNot { it.id == c.id } + c,
-                                sessions = s.sessions.filterNot { it.courseId == c.id } + values,
-                                sessionOverrides =
-                                    s.sessionOverrides.filter { o ->
-                                        o.sessionId in
-                                            (s.sessions.filterNot { it.courseId == c.id } + values)
-                                                .map { it.id }
-                                    },
+                                sessions = updatedSessions,
+                                sessionOverrides = s.sessionOverrides.filter { it.sessionId in sessionIds },
                             )
                         Validation.requireValid(candidate)
                         vm.save(candidate, after = back)

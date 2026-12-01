@@ -82,11 +82,20 @@ private fun MoveChoices(move: AssistantPlanner.Move, schedule: Schedule, days: L
                         vm: VanViewModel, close: (String) -> Unit) {
     Text("核对单次调课 · ${schedule.name}", style = MaterialTheme.typography.titleMedium)
     Text("原日期 ${move.source} · 课程「${move.course}」")
-    val lessons = remember(schedule, days, move) { AssistantPlanner.sourceLessons(schedule, days, move) }
-    val matched = remember(lessons, move) { AssistantPlanner.namedLessons(lessons, move.course) }
+    var id by rememberSaveable(move.toString(), schedule.id) { mutableStateOf<String?>(null) }
+    val resolved = remember(schedule, days, move) { mutableStateOf<Pair<List<Occurrence>, List<Occurrence>>?>(null) }
+    LaunchedEffect(resolved) {
+        resolved.value = withContext(Dispatchers.Default) {
+            val lessons = AssistantPlanner.sourceLessons(schedule, days, move)
+            lessons to AssistantPlanner.namedLessons(lessons, move.course)
+        }
+    }
+    val (lessons, matched) = resolved.value ?: run {
+        Muted("正在查找原课程…")
+        return
+    }
     val choices = matched.ifEmpty { lessons }
-    var id by rememberSaveable(move.toString(), schedule.id) { mutableStateOf(matched.singleOrNull()?.id) }
-    val chosen = choices.firstOrNull { it.id == id }
+    val chosen = choices.firstOrNull { it.id == id } ?: matched.singleOrNull()
     if (choices.isEmpty()) Text("原日期的指定时段没有课程。")
     else {
         if (matched.isEmpty()) Muted("未匹配到这个课程名，请手动选择原课。")
@@ -95,17 +104,31 @@ private fun MoveChoices(move: AssistantPlanner.Move, schedule: Schedule, days: L
         }
     }
     if (chosen != null) {
-        val slots = remember(schedule, days, move, chosen, now) { AssistantPlanner.moveSlots(schedule, days, move, chosen, now) }
         Text("目标日期 ${move.target}")
+        val available = remember(schedule, days, move, chosen.id, now) { mutableStateOf<List<AssistantPlanner.Slot>?>(null) }
+        LaunchedEffect(available) {
+            available.value = withContext(Dispatchers.Default) { AssistantPlanner.moveSlots(schedule, days, move, chosen, now) }
+        }
+        val slots = available.value ?: run {
+            Muted("正在核对可用节次…")
+            return
+        }
         val sections = CourseEngine.routine(schedule, move.target).sections
+        val labels = remember(slots, sections) {
+            val starts = sections.associateBy { LocalTime.parse(it.start) }
+            val ends = sections.associateBy { LocalTime.parse(it.end) }
+            slots.map { slot ->
+                val first = starts[slot.start]?.number
+                val last = ends[slot.end]?.number
+                val prefix = if (first != null && last != null) "第${first}–${last}节 · " else ""
+                "$prefix${slot.start}–${slot.end}"
+            }
+        }
         var selected by rememberSaveable(chosen.id, move.toString()) { mutableStateOf<String?>(null) }
         if (slots.isEmpty()) Muted("指定日期和时段没有可用安排，请调整要求。")
-        slots.forEach { slot ->
-            val first = sections.firstOrNull { LocalTime.parse(it.start) == slot.start }?.number
-            val last = sections.firstOrNull { LocalTime.parse(it.end) == slot.end }?.number
-            val label = if (first != null && last != null) "第${first}–${last}节 · " else ""
+        slots.forEachIndexed { index, slot ->
             FilterChip(slot.toString() == selected, { selected = slot.toString() },
-                label = { Text("$label${slot.start}–${slot.end}") })
+                label = { Text(labels[index]) })
         }
         val slot = slots.firstOrNull { it.toString() == selected }
         Button(enabled = slot != null, onClick = {

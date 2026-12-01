@@ -97,8 +97,11 @@ class AssistantReleaseFlow {
                 device.click(downloads.visibleCenter.x, downloads.visibleCenter.y)
                 device.waitForIdle()
             }
-            val image = requireNotNull(imageTile()) { "未找到测试截图" }.visibleCenter
+            val tile = requireNotNull(imageTile()) { "未找到测试截图" }
+            val confirmImage = By.res(tile.applicationPackage, "action_menu_select")
+            val image = tile.visibleCenter
             device.click(image.x, image.y)
+            device.wait(Until.findObject(confirmImage), 1500)?.click()
             assertNotNull("OCR did not return the notice", device.wait(Until.findObject(
                 By.clazz("android.widget.EditText").textContains("B204")), 30000))
             node("发送并识别")
