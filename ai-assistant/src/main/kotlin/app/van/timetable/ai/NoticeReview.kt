@@ -66,10 +66,11 @@ private fun NoticeRow(row: JSONObject, zone: ZoneId) {
     var lead by rememberSaveable { mutableStateOf("15") }
     var note by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var reminderId by rememberSaveable { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     fun save() {
         if (saving) return
-        val alarm = runCatching {
+        val draft = runCatching {
             require(title.isNotBlank() && kind in listOf("作业", "考试")) { "请核对类型和标题。" }
             val due = runCatching { LocalDateTime.of(LocalDate.parse(date.trim()), LocalTime.parse(time.trim()))
                 .atZone(zone).toInstant().toEpochMilli() }.getOrNull() ?: error("请补全日期 YYYY-MM-DD 和时间 HH:mm。")
@@ -77,6 +78,8 @@ private fun NoticeRow(row: JSONObject, zone: ZoneId) {
             require(minutes != null && minutes in 0..10080) { "提前量需为 0–10080 分钟。" }
             NoticeAlarm(kind, title.trim(), details.trim(), place.trim(), due, due - minutes * 60000L, zone.id)
         }.getOrElse { note = it.message ?: "请核对提醒内容。"; return }
+        val alarm = reminderId?.let { draft.copy(id = it) } ?: draft
+        reminderId = alarm.id
         val label = "已设置提醒 · $date $time，提前 $lead 分钟"
         saving = true
         scope.launch {

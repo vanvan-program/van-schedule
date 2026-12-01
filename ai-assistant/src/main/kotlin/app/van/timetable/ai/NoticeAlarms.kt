@@ -12,13 +12,13 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 
 internal data class NoticeAlarm(val kind: String, val title: String, val details: String, val place: String,
-                               val due: Long, val at: Long, val zone: String) {
-    val id: String get() = UUID.nameUUIDFromBytes(listOf(kind, title, place, due.toString()).joinToString("\u0000").toByteArray()).toString()
+                               val due: Long, val at: Long, val zone: String,
+                               val id: String = UUID.nameUUIDFromBytes(listOf(kind, title, place, due.toString()).joinToString("\u0000").toByteArray()).toString()) {
     fun json(): String = JSONObject().put("kind", kind).put("title", title).put("details", details).put("place", place)
         .put("due", due).put("at", at).put("zone", zone).toString()
     companion object {
-        fun parse(s: String) = JSONObject(s).run { NoticeAlarm(getString("kind"), getString("title"),
-            getString("details"), getString("place"), getLong("due"), getLong("at"), getString("zone")) }
+        fun parse(id: String, s: String) = JSONObject(s).run { NoticeAlarm(getString("kind"), getString("title"),
+            getString("details"), getString("place"), getLong("due"), getLong("at"), getString("zone"), id) }
     }
 }
 
@@ -47,7 +47,9 @@ internal object NoticeAlarms {
     private const val CHANNEL = "notice_tasks"
     private const val FIRE = "app.van.timetable.ai.NOTICE_DUE"
     private fun prefs(c: Context) = c.getSharedPreferences("notice_alarms", Context.MODE_PRIVATE)
-    fun list(c: Context) = prefs(c).all.values.mapNotNull { (it as? String)?.let(NoticeAlarm::parse) }.sortedBy { it.at }
+    fun list(c: Context) = prefs(c).all.mapNotNull { (id, raw) ->
+        (raw as? String)?.let { NoticeAlarm.parse(id, it) }
+    }.sortedBy { it.at }
 
     fun notificationsEnabled(c: Context): Boolean {
         val manager = c.getSystemService(NotificationManager::class.java)
@@ -104,7 +106,7 @@ internal object NoticeAlarms {
             else -> return
         }
         val id = intent.data?.lastPathSegment ?: return
-        val alarm = prefs(c).getString(id, null)?.let(NoticeAlarm::parse) ?: return
+        val alarm = prefs(c).getString(id, null)?.let { NoticeAlarm.parse(id, it) } ?: return
         if (alarm.at > System.currentTimeMillis()) { arm(c, alarm); return }
         if (!notificationsEnabled(c)) {
             recovered = false

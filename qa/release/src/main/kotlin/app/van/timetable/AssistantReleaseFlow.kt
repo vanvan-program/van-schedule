@@ -135,11 +135,20 @@ class AssistantReleaseFlow {
             device.wait(Until.findObject(By.res("com.android.permissioncontroller:id/permission_allow_button")), 2000)?.click()
             node("已设置提醒 · ", true)
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            val saved = context.getSharedPreferences("notice_alarms", 0).all.entries.single {
+            fun savedReminder() = context.getSharedPreferences("notice_alarms", 0).all.entries.single {
                 org.json.JSONObject(it.value.toString()).getString("title") == "Algorithms"
             }
+            val firstKey = savedReminder().key
+            node("地点或提交方式")
+            requireNotNull(device.findObject(By.clazz("android.widget.EditText").text("B205"))).text = "B206"
+            device.waitForIdle()
+            if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) device.pressBack()
+            node("确认并设置提醒").click()
+            node("已设置提醒 · ", true)
+            val saved = savedReminder()
+            assertEquals(firstKey, saved.key)
             val alarm = org.json.JSONObject(saved.value.toString())
-            assertEquals("B205", alarm.getString("place"))
+            assertEquals("B206", alarm.getString("place"))
             assertEquals(due.toInstant().toEpochMilli(), alarm.getLong("due"))
             assertTrue(device.executeShellCommand("dumpsys alarm").contains("app.van.timetable.ai.NOTICE_DUE"))
             val manager = context.getSystemService(android.app.NotificationManager::class.java)

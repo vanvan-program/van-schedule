@@ -197,7 +197,7 @@ object UpdateInstaller {
      * 返回 false 表示没有可用的安装界面（例如被策略禁用）。
      */
     fun install(context: Context, file: File): Boolean {
-        if (!canInstall(context)) return false
+        if (!file.isFile || !canInstall(context)) return false
         return try {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             val intent =

@@ -2,6 +2,12 @@
 
 本文档整理自原 README.md 中的历史版本记录。最新版本安装包请前往 [GitHub Releases](https://github.com/vanvan-program/van-schedule/releases)。
 
+## 0.5.31 AI 扩展提醒与安装修复
+
+- 扩展 1.3 会更新同一条截图提醒的定时。保存后再修改标题、地点或时间，只保留最新的提醒。
+- 安装包缓存被清除后，课表会提示重新下载或选择本地 APK。
+- 下载源保留 gh-proxy.com、ghfast.top 和 GitHub。旧设置选中的 ghproxy.net 自动回退到默认镜像。
+
 ## 0.5.30 AI 扩展镜像下载
 
 - AI 扩展使用「关于版本」中的下载设置。开启国内加速时按首选源下载，遇到连接失败、持续过慢或文件校验失败会尝试备用源。关闭后仅使用 GitHub。

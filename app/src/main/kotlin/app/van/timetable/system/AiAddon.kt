@@ -19,16 +19,21 @@ import kotlinx.coroutines.ensureActive
 
 internal object AiAddon {
     const val PACKAGE = "app.van.timetable.ai"
-    private const val ASSET = "van-ai-assistant-1.2.apk"
+    const val VERSION = "1.3"
+    private const val MIN_VERSION_CODE = 4
+    private const val ASSET = "van-ai-assistant-$VERSION.apk"
     private const val MAX_BYTES = 32 * 1024 * 1024
     // Pin the published extension independently of the host version.
     private val release = ApkAsset(
         name = ASSET,
-        url = "${UpdateChecker.RELEASES_URL}/download/v0.5.29/$ASSET",
-        sha256 = "772782bce7299a4c820492ac6d141d0ff228e1bd30209f9bd7a853ac1f7f168c",
+        url = "${UpdateChecker.RELEASES_URL}/download/v0.5.31/$ASSET",
+        sha256 = "d12b3e08159ee6b88d3d6388ea9cc6345b888af26d1486be08529f058eee6e12",
         size = 1_244_781L,
     )
     enum class Status { Missing, Installed, Update, Incompatible }
+
+    fun preparedFile(context: Context, path: String): File? =
+        File(context.cacheDir, "updates/$ASSET").takeIf { it.absolutePath == path && it.isFile && it.length() > 0 }
 
     fun intent() = Intent().setClassName(PACKAGE, "$PACKAGE.AssistantActivity")
 
@@ -55,7 +60,7 @@ internal object AiAddon {
             when {
                 pm.checkSignatures(context.packageName, PACKAGE) != PackageManager.SIGNATURE_MATCH ||
                     pm.resolveActivity(intent(), 0) == null -> Status.Incompatible
-                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info) < 3 -> Status.Update
+                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info) < MIN_VERSION_CODE -> Status.Update
                 else -> Status.Installed
             }
         } catch (_: PackageManager.NameNotFoundException) {
@@ -81,8 +86,8 @@ internal object AiAddon {
             val info = context.packageManager.getPackageArchiveInfo(temp.path, 0)
             if (info?.packageName != PACKAGE || !UpdateInstaller.sameSigner(context, temp))
                 throw IOException("请选择与 van课表签名一致的 AI 扩展 APK")
-            if (androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info) < 3)
-                throw IOException("请选择 1.2 或更高版本的 AI 扩展")
+            if (androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info) < MIN_VERSION_CODE)
+                throw IOException("请选择 ${VERSION} 或更高版本的 AI 扩展")
             val target = File(directory, ASSET)
             if (!temp.renameTo(target)) throw IOException("无法保存扩展，请重试")
             return target

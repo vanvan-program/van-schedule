@@ -162,15 +162,16 @@ class InAppUpdateTest {
 
     @Test fun acceleratedSourcesFollowTheSelectedPreference() {
         val defaults = UpdateCheck.downloadSources(apkUrl, true)
-        assertEquals(listOf("https://gh-proxy.com/$apkUrl", "https://ghfast.top/$apkUrl", apkUrl, "https://ghproxy.net/$apkUrl"), defaults)
+        assertEquals(listOf("https://gh-proxy.com/$apkUrl", "https://ghfast.top/$apkUrl", apkUrl), defaults)
         for ((i, name) in UpdateCheck.downloadSourceNames.withIndex()) {
             val urls = UpdateCheck.downloadSources(apkUrl, true, name)
             assertEquals(defaults[i], urls.first())
             assertEquals(defaults.toSet(), urls.toSet())
-            assertEquals(4, urls.size)
+            assertEquals(3, urls.size)
             assertEquals(listOf(apkUrl), UpdateCheck.downloadSources(apkUrl, false, name))
         }
         assertEquals(defaults, UpdateCheck.downloadSources(apkUrl, true, "unknown"))
+        assertEquals(defaults, UpdateCheck.downloadSources(apkUrl, true, "ghproxy.net"))
         val old = Codec.json.decodeFromString<Preferences>("""{"useDownloadMirror":false}""")
         assertFalse(old.useDownloadMirror)
         assertEquals(UpdateCheck.DEFAULT_MIRROR, old.preferredDownloadSource)

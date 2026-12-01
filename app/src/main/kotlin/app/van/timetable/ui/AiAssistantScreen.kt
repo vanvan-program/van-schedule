@@ -39,12 +39,19 @@ internal fun AiAssistantScreen(schedule: Schedule?, prefs: Preferences, vm: VanV
     var launchedFor by rememberSaveable { mutableStateOf<String?>(null) }
     var planKind by rememberSaveable { mutableStateOf("") }
     var plan by rememberSaveable { mutableStateOf("") }
+    fun clearMissingDownload() {
+        filePath = null
+        sourceLabel = ""
+        message = "扩展安装包已清除，请重新下载或选择本地 APK。"
+    }
     LifecycleResumeEffect(Unit) {
         status = AiAddon.status(context)
         canInstall = UpdateInstaller.canInstall(context)
         if (status == AiAddon.Status.Installed) {
             filePath?.let { File(it).delete() }
             filePath = null
+        } else {
+            filePath?.let { if (AiAddon.preparedFile(context, it) == null) clearMissingDownload() }
         }
         onPauseOrDispose { }
     }
@@ -103,7 +110,7 @@ internal fun AiAssistantScreen(schedule: Schedule?, prefs: Preferences, vm: VanV
             Text("AI 课表助手", style = MaterialTheme.typography.titleLarge)
             when (status) {
                 AiAddon.Status.Missing, AiAddon.Status.Update -> {
-                    Muted(if (status == AiAddon.Status.Update) "已安装旧版扩展，请覆盖更新到 1.2，原 API 配置会保留。"
+                    Muted(if (status == AiAddon.Status.Update) "已安装旧版扩展，请覆盖更新到 ${AiAddon.VERSION}，原 API 配置会保留。"
                         else "未安装 · 按需下载。支持课表问答、通知识别、单次调课、复习计划与截图提醒。")
                     Button(onClick = { prepare(null) }, enabled = !busy) { Text("下载 AI 扩展") }
                     OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy) {
@@ -120,7 +127,9 @@ internal fun AiAssistantScreen(schedule: Schedule?, prefs: Preferences, vm: VanV
                                 Text("允许 van课表安装扩展")
                             }
                         } else Button(onClick = {
-                            if (!UpdateInstaller.install(context, File(path))) message = "无法打开系统安装器，请重新选择扩展"
+                            val file = AiAddon.preparedFile(context, path)
+                            if (file == null) clearMissingDownload()
+                            else if (!UpdateInstaller.install(context, file)) message = "无法打开系统安装器，请重试"
                         }) { Text("安装扩展") }
                     }
                 }
